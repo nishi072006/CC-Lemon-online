@@ -25,6 +25,10 @@
   --hi:#ffb347; --hi-soft:#ffe3a8; --hi-edge:#c27a1c; /* 押したとき */
   --on:#e01664; --heart:#e0354b;                  /* 選択中ボタン / ライフ */
   --page:#aaaaaa;                                 /* ページ外側 */
+  /* ===== 文字サイズ(ドットフォント用: フォントの基準サイズ12pxの整数倍にする) =====
+     --t 通常文 / --h 見出し・大きいボタン / --H コード表示 / --s 小さい補足
+     画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
+  --t:12px; --h:24px; --H:36px; --s:12px;
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -35,16 +39,16 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{height:100%;margin:0}
-body{background:var(--page);font-family:var(--font);color:var(--ink);display:flex;justify-content:center;overflow:hidden}
+body{text-rendering:optimizeSpeed;-webkit-font-smoothing:none;background:var(--page);font-family:var(--font);color:var(--ink);display:flex;justify-content:center;overflow:hidden}
 #app{position:relative;width:100%;max-width:560px;height:100%;display:flex;flex-direction:column;background:linear-gradient(var(--bg1),var(--bg2) 45%,var(--bg3));box-shadow:0 0 0 3px var(--line)}
 canvas{image-rendering:pixelated;display:block}
 .box{border:3px solid var(--line);border-radius:12px;background:linear-gradient(var(--pan),var(--pan2));box-shadow:0 3px 0 var(--edge)}
 
 #arena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(transparent 62%,var(--ground1) 62%,var(--ground2))}
-.status{position:absolute;padding:.4em .8em;font-size:clamp(12px,3.3vw,16px);line-height:1.5;min-width:9em}
+.status{position:absolute;padding:.4em .8em;font-size:var(--t);line-height:1.5;min-width:9em}
 #stC{left:3%;top:4%}
 #stY{right:3%;bottom:6%}
-.hearts{color:var(--heart);letter-spacing:.1em}
+.hearts{color:var(--heart);letter-spacing:2px}
 .status.blink{animation:blink .15s 6}
 @keyframes blink{50%{opacity:0}}
 .fx{position:absolute;opacity:0}
@@ -63,36 +67,37 @@ canvas{image-rendering:pixelated;display:block}
 .flash{animation:fl .5s steps(2) 1}
 @keyframes fl{50%{filter:brightness(1.6)}}
 
-#msg{margin:10px 12px 4px;padding:.7em 1em;min-height:4.2em;font-size:clamp(14px,4vw,18px);line-height:1.5}
+#msg{margin:10px 12px 4px;padding:.7em 1em;min-height:4.2em;font-size:var(--t);line-height:1.5}
 #timer{margin:0 14px 4px;height:8px;border-radius:4px;background:#0003;overflow:hidden;visibility:hidden}
 #timer.on{visibility:visible}
 #timer i{display:block;height:100%;width:100%;background:linear-gradient(#ffd36b,var(--hi))}
 #timer i.run{width:0;transition:width 3s linear}
 
 #cmd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:7px;margin:4px 12px 12px;height:min(34vh,260px)}
-.b{font:inherit;color:var(--ink);background:linear-gradient(var(--pan),var(--pan2));border:3px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--edge);display:flex;align-items:center;gap:.5em;padding:0 .7em;cursor:pointer;text-align:left;font-size:clamp(13px,3.8vw,18px);touch-action:manipulation;min-height:0}
-.b small{display:block;font-size:.7em;opacity:.75}
+.b{font:inherit;color:var(--ink);background:linear-gradient(var(--pan),var(--pan2));border:3px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--edge);display:flex;align-items:center;gap:.5em;padding:0 .7em;cursor:pointer;text-align:left;font-size:var(--t);touch-action:manipulation;min-height:0}
+.b small{display:block;font-size:var(--s);opacity:.75}
 .b:active:not(:disabled),.b:focus-visible{background:linear-gradient(var(--hi-soft),var(--hi));border-color:var(--hi-edge);outline:none;transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
 .b:disabled{opacity:.4;cursor:not-allowed}
-#bL{grid-row:1/5;flex-direction:column;justify-content:center;text-align:center;font-size:clamp(16px,5vw,22px)}
+#bL{grid-row:1/5;flex-direction:column;justify-content:center;text-align:center;font-size:var(--t)}
 
 .ov{position:absolute;inset:0;background:linear-gradient(var(--bg1),var(--bg3));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;overflow:auto}
 .ov[hidden]{display:none}
-.ov h1{margin:0 0 6px;font-size:clamp(34px,11vw,54px);font-weight:400;letter-spacing:.08em;color:#fff;text-shadow:0 3px 0 var(--line),0 0 8px var(--line)}
-.ov p{margin:6px 0 0;font-size:clamp(12px,3.5vw,15px);line-height:1.6}
+.ov h1{margin:0 0 6px;font-size:var(--h);font-weight:400;letter-spacing:0;color:#fff;text-shadow:0 3px 0 var(--line),0 0 8px var(--line)}
+.ov p{margin:6px 0 0;font-size:var(--t);line-height:1.5}
 .sel{display:flex;gap:8px;align-items:center;justify-content:center}
 .sel .b{padding:.45em 1em;justify-content:center}
 .sel .b.on{background:linear-gradient(var(--on),var(--line));color:#fff}
-.big{padding:.6em 1.8em;justify-content:center;font-size:clamp(16px,5vw,22px);margin-top:8px}
+.big{padding:.6em 1.8em;justify-content:center;font-size:var(--t);margin-top:8px}
 @media (prefers-reduced-motion:reduce){.fx.show,.status.blink{animation:none}.fx.show{opacity:1}}
-.ov h1.t{font-size:clamp(22px,7vw,40px);letter-spacing:.04em}
+.ov h1.t{font-size:var(--h);letter-spacing:0}
 .top2{display:flex;width:100%;gap:12px;justify-content:center}
-.mode{flex:1;max-width:220px;flex-direction:column;justify-content:center;text-align:center;padding:1.4em .4em;font-size:clamp(18px,5.5vw,26px)}
-.mode small{font-size:.55em;margin-top:.4em}
-#code,#pname{font:inherit;font-size:clamp(22px,7vw,32px);width:5em;text-align:center;border:3px solid var(--line);border-radius:10px;padding:.2em;text-transform:uppercase;color:var(--ink);background:var(--pan)}
-.codeview{font-size:clamp(40px,13vw,64px);letter-spacing:.2em;color:#fff;text-shadow:0 3px 0 var(--line)}
+.mode{flex:1;max-width:220px;flex-direction:column;justify-content:center;text-align:center;padding:1.4em .4em;font-size:var(--h)}
+.mode small{font-size:var(--s);margin-top:6px}
+#code,#pname{font:inherit;font-size:var(--h);width:5em;text-align:center;border:3px solid var(--line);border-radius:10px;padding:.2em;text-transform:uppercase;color:var(--ink);background:var(--pan)}
+.codeview{font-size:var(--H);letter-spacing:12px;color:#fff;text-shadow:0 3px 0 var(--line)}
 #pname{width:min(80%,12em);text-transform:none}
 .nm p{margin:0 0 6px}
+@media (min-width:480px) and (min-height:640px){:root{--t:24px;--h:36px;--H:60px}}
 </style>
 </head>
 <body>
@@ -197,6 +202,7 @@ function describe(a,b,o){
   const N=k=>ACTIONS[k].name;
   if(a===b&&'PK'.includes(a))return `おたがい ${N(a)}！ ひきわけ！`;
   if(o.you&&o.cpu)return 'あいうち！';
+  if(a==='L'&&b==='L')return 'レモンを チャージした！';
   const pair=(x,y)=>{
     if(x==='B'&&y==='P')return 'バリアーが ピストルを ふせいだ！';
     if(y==='M'&&'PK'.includes(x))return `ミラーが ${N(x)}を はねかえした！`;
@@ -284,9 +290,9 @@ function after(){
     return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
       y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
   }
-  say('次の 行動を 選ぼう！');busy=false;draw();startTimer();
+  say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
-function showOver(t,p){busy=true;stopTimer();draw();$('ovT').textContent=t;$('ovP').textContent=p;setTimeout(()=>show('over'),700)}
+function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t;$('ovP').textContent=p;setTimeout(()=>show('over'),700)}
 
 async function pick(a){
   if(busy)return;busy=true;stopTimer();draw();
@@ -298,10 +304,14 @@ async function pick(a){
   if(o.you)S.you.hp--; if(o.cpu)S.cpu.hp--;
   after();
 }
-function begin(){
+let gid=0; // 試合ID: 開幕演出中に退出・切断されたときに続きを止める
+async function begin(){
+  const g=++gid;
   S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
   $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
-  show('');busy=false;draw();say(`${names.you}は どうする？`);startTimer();
+  show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
+  await sleep(1500);if(g!==gid)return;
+  busy=false;draw();say(`${names.you}は どうする？`);startTimer();
 }
 
 /* ===== オンライン ===== */
@@ -313,7 +323,7 @@ function connect(onopen){
   ws.onmessage=e=>onMsg(JSON.parse(e.data));
   ws.onclose=()=>{if(!leaving&&mode==='online'){showOver('接続エラー','サーバーとの接続が切断されました')}};
 }
-function leave(){leaving=true;if(ws)ws.close();ws=null;mode='solo';stopTimer();show('top')}
+function leave(){gid++;leaving=true;if(ws)ws.close();ws=null;mode='solo';stopTimer();show('top')}
 async function onMsg(m){
   if(m.t==='created'){$('roomCode').textContent=m.code;show('wait')}
   else if(m.t==='err'){leaving=true;ws.close();$('mpErr').textContent=m.msg;show('mp')}

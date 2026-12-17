@@ -138,8 +138,8 @@ canvas{image-rendering:pixelated;display:block}
   <div class="ov" id="opts" hidden>
     <h1 class="t" id="optT">ゲーム設定</h1>
     <p>残機</p><div class="sel" id="oLife"></div>
-    <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
-    <p>コマンド 制限時間</p><div class="sel" id="oTime"></div>
+    <p>相手のレモン数 ひょうじ</p><div class="sel" id="oShow"></div>
+    <p>コマンド せいげん時間</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
     <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
   </div>
@@ -169,6 +169,8 @@ const ACTIONS={
   K:{name:'かめはめ波',cost:4,sp:'kame'}
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
+/* 結果メッセージの表示時間(ミリ秒) */
+const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
    自作の絵に差し替えるときは SPRITES[名前] を
@@ -266,8 +268,8 @@ async function animate(a,b,who){
   [[fy,a],[fc,b]].forEach(([f,k])=>{
     f.className='fx';f.replaceChildren(spr(ACTIONS[k].sp,k==='K'?2:1.4));void f.offsetWidth;f.classList.add('show');
   });
-  say(`${names.you}: ${ACTIONS[a].name}！　${names.cpu}: ${ACTIONS[b].name}！`);
-  await sleep(700);
+  say(`${names.you}: ${ACTIONS[a].name}！　　${names.cpu}: ${ACTIONS[b].name}！`);
+  await sleep(800);
   if('PK'.includes(a)){fy.classList.remove('show');fy.classList.add('fly')}
   if('PK'.includes(b)){fc.classList.remove('show');fc.classList.add('fly')}
   await sleep(750);
@@ -278,7 +280,7 @@ async function animate(a,b,who){
   if(o.you)$('stY').classList.add('blink');
   if(o.cpu)$('stC').classList.add('blink');
   if(o.you||o.cpu)$('arena').classList.add('flash');
-  await sleep(900);
+  await sleep(a==='L'&&b==='L'?MSG_MS.charge:MSG_MS.other);
   ['stY','stC'].forEach(i=>$(i).classList.remove('blink'));$('arena').classList.remove('flash');
   fy.className='fx';fc.className='fx';fy.replaceChildren();fc.replaceChildren();
   return o;
@@ -288,7 +290,7 @@ function after(){
   if(S.you.hp<=0||S.cpu.hp<=0){
     const y=S.you.hp<=0,c=S.cpu.hp<=0;
     return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
-      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
+      y&&c?'二人とも たおれた！':c?`${names.cpu}との バトルに 勝利した！`:`${names.cpu}との バトルに 敗北してしまった...`);
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
@@ -297,7 +299,7 @@ function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t
 async function pick(a){
   if(busy)return;busy=true;stopTimer();draw();
   S.you.l-=ACTIONS[a].cost;draw();
-  if(mode==='online'){say(`${names.cpu}の 選択を 待っています…`);return send({t:'act',a})}
+  if(mode==='online'){say(`${names.cpu}の コマンドを 待っています…`);return send({t:'act',a})}
   const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
   const o=await animate(a,b,'CPU');
   if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
@@ -310,7 +312,7 @@ async function begin(){
   S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
   $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
   show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
-  await sleep(1500);if(g!==gid)return;
+  await sleep(3000);if(g!==gid)return;
   busy=false;draw();say(`${names.you}は どうする？`);startTimer();
 }
 
@@ -348,8 +350,8 @@ function makeSel(id,items,key){
     box.append(b);
   });
 }
-makeSel('oLife',[['♥×1',1],['♥♥×2',2],['♥♥♥×3',3]],'lives');
-makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
+makeSel('oLife',[['♥×1',1],['♥×2',2],['♥×3',3]],'lives');
+makeSel('oShow',[['ひょうじ',true],['かくす',false]],'showOpp');
 makeSel('oTime',[['なし',false],['3秒',true]],'timer');
 
 $('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ 設定';$('start').textContent='スタート';show('opts')};

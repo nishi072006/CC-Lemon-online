@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CCレモン</title>
+<meta name="claude:search" content="CCレモンという手遊びをもとにしたターン制1対1のブラウザバトルゲーム。レモンをためて、ピストル・バリアー・ミラー・かめはめ波から行動を選びCPUと対戦する。ライフ数、相手のレモン数の表示、3秒の時間制限をオプションで設定でき、DS風の明るいドット絵UIでスマホでもPCでも遊べる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+/* ▼ 自前のドットフォントを使うなら、ここに @font-face を足して --font の先頭に名前を入れる */
+@font-face {
+  font-family: 'x8y12pxDenkiChip';
+  src: url('/assets/fonts/x8y12pxDenkiChip/x8y12pxDenkiChip.woff2');
+}
+:root{
+  --font:'x8y12pxDenkiChip','DotGothic16','DotGothic','MS Gothic','Hiragino Kaku Gothic ProN',monospace;
+  /* ===== 配色(ここを書き換えるだけで全体の色が変わります) ===== */
+  --bg1:#9691da; --bg2:#314673; --bg3:#181820;   /* 背景グラデ(上→下) */
+  --ground1:#CFCFCF; --ground2:#2E302F;           /* 地面 */
+  --ink:#ffffff;                                  /* 文字色 */
+  --line:#004ab1; --edge:#41405c;                 /* 枠線 / 枠の下の影 */
+  --pan:#8f8f8f; --pan2:#2e2e2e;                  /* パネル(上→下) */
+  --hi:#ffb347; --hi-soft:#ffe3a8; --hi-edge:#c27a1c; /* 押したとき */
+  --on:#e01664; --heart:#e0354b;                  /* 選択中ボタン / ライフ */
+  --page:#aaaaaa;                                 /* ページ外側 */
+  /* ===== 文字サイズ(ドットフォント用: フォントの基準サイズ12pxの整数倍にする) =====
+     --t 通常文 / --h 見出し・大きいボタン / --H コード表示 / --s 小さい補足
+     画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
+  --t:12px; --h:24px; --H:36px; --s:12px;
+  --px:clamp(3px,min(1.2vw,.75vh),6px);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#14203a}}
+:root[data-theme="dark"]{--page:#14203a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{text-rendering:optimizeSpeed;-webkit-font-smoothing:none;background:var(--page);font-family:var(--font);color:var(--ink);display:flex;justify-content:center;overflow:hidden}
+#app{position:relative;width:100%;max-width:560px;height:100%;display:flex;flex-direction:column;background:linear-gradient(var(--bg1),var(--bg2) 45%,var(--bg3));box-shadow:0 0 0 3px var(--line)}
+canvas{image-rendering:pixelated;display:block}
+.box{border:3px solid var(--line);border-radius:12px;background:linear-gradient(var(--pan),var(--pan2));box-shadow:0 3px 0 var(--edge)}
+
+#arena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(transparent 62%,var(--ground1) 62%,var(--ground2))}
+.status{position:absolute;padding:.4em .8em;font-size:var(--t);line-height:1.5;min-width:9em}
+#stC{left:3%;top:4%}
+#stY{right:3%;bottom:6%}
+.hearts{color:var(--heart);letter-spacing:2px}
+.status.blink{animation:blink .15s 6}
+@keyframes blink{50%{opacity:0}}
+.fx{position:absolute;opacity:0}
+#fxC{right:30%;top:28%}
+#fxY{left:30%;bottom:26%}
+.fx.show{opacity:1;animation:pop .35s steps(4)}
+@keyframes pop{from{transform:scale(.2)}to{transform:scale(1)}}
+#fxY.fly{animation:flyY .7s steps(8) forwards}
+#fxC.fly{animation:flyC .7s steps(8) forwards}
+@keyframes flyY{to{transform:translate(calc(var(--px)*34),calc(var(--px)*-26));opacity:1}}
+@keyframes flyC{to{transform:translate(calc(var(--px)*-34),calc(var(--px)*26));opacity:1}}
+#fxY.back{animation:bkY .7s steps(8) forwards}
+#fxC.back{animation:bkC .7s steps(8) forwards}
+@keyframes bkY{from{transform:translate(calc(var(--px)*34),calc(var(--px)*-26))}to{transform:none}}
+@keyframes bkC{from{transform:translate(calc(var(--px)*-34),calc(var(--px)*26))}to{transform:none}}
+.flash{animation:fl .5s steps(2) 1}
+@keyframes fl{50%{filter:brightness(1.6)}}
+
+#msg{margin:10px 12px 4px;padding:.7em 1em;min-height:4.2em;font-size:var(--t);line-height:1.5}
+#timer{margin:0 14px 4px;height:8px;border-radius:4px;background:#0003;overflow:hidden;visibility:hidden}
+#timer.on{visibility:visible}
+#timer i{display:block;height:100%;width:100%;background:linear-gradient(#ffd36b,var(--hi))}
+#timer i.run{width:0;transition:width 3s linear}
+
+#cmd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:7px;margin:4px 12px 12px;height:min(34vh,260px)}
+.b{font:inherit;color:var(--ink);background:linear-gradient(var(--pan),var(--pan2));border:3px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--edge);display:flex;align-items:center;gap:.5em;padding:0 .7em;cursor:pointer;text-align:left;font-size:var(--t);touch-action:manipulation;min-height:0}
+.b small{display:block;font-size:var(--s);opacity:.75}
+.b:active:not(:disabled),.b:focus-visible{background:linear-gradient(var(--hi-soft),var(--hi));border-color:var(--hi-edge);outline:none;transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+.b:disabled{opacity:.4;cursor:not-allowed}
+#bL{grid-row:1/5;flex-direction:column;justify-content:center;text-align:center;font-size:var(--t)}
+
+.ov{position:absolute;inset:0;background:linear-gradient(var(--bg1),var(--bg3));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;overflow:auto}
+.ov[hidden]{display:none}
+.ov h1{margin:0 0 6px;font-size:var(--h);font-weight:400;letter-spacing:0;color:#fff;text-shadow:0 3px 0 var(--line),0 0 8px var(--line)}
+.ov p{margin:6px 0 0;font-size:var(--t);line-height:1.5}
+.sel{display:flex;gap:8px;align-items:center;justify-content:center}
+.sel .b{padding:.45em 1em;justify-content:center}
+.sel .b.on{background:linear-gradient(var(--on),var(--line));color:#fff}
+.big{padding:.6em 1.8em;justify-content:center;font-size:var(--t);margin-top:8px}
+@media (prefers-reduced-motion:reduce){.fx.show,.status.blink{animation:none}.fx.show{opacity:1}}
+.ov h1.t{font-size:var(--h);letter-spacing:0}
+.top2{display:flex;width:100%;gap:12px;justify-content:center}
+.mode{flex:1;max-width:220px;flex-direction:column;justify-content:center;text-align:center;padding:1.4em .4em;font-size:var(--h)}
+.mode small{font-size:var(--s);margin-top:6px}
+#code,#pname{font:inherit;font-size:var(--h);width:5em;text-align:center;border:3px solid var(--line);border-radius:10px;padding:.2em;text-transform:uppercase;color:var(--ink);background:var(--pan)}
+.codeview{font-size:var(--H);letter-spacing:12px;color:#fff;text-shadow:0 3px 0 var(--line)}
+#pname{width:min(80%,12em);text-transform:none}
+.nm p{margin:0 0 6px}
+@media (min-width:480px) and (min-height:640px){:root{--t:24px;--h:36px;--H:60px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="arena">
+    <div id="stC" class="status box"><span id="nmC">CPU</span><br>のこり <span class="hearts" id="hpC"></span><br><span id="lmCrow">🍋 × <span id="lmC">0</span></span></div>
+    <div id="fxC" class="fx"></div>
+    <div id="fxY" class="fx"></div>
+    <div id="stY" class="status box"><span id="nmY">あなた</span><br>のこり <span class="hearts" id="hpY"></span><br>🍋 × <span id="lmY">0</span></div>
+  </div>
+  <div id="msg" class="box">CCレモン！</div>
+  <div id="timer"><i id="tbar"></i></div>
+  <div id="cmd">
+    <button class="b" id="bL" data-a="L"></button>
+    <button class="b" data-a="P"></button>
+    <button class="b" data-a="B"></button>
+    <button class="b" data-a="M"></button>
+    <button class="b" data-a="K"></button>
+  </div>
+
+  <div class="ov" id="top" style="justify-content:flex-start;padding-top:14vh;gap:7vh">
+    <h1 class="t">CCレモン オンライン</h1>
+    <label class="nm"><p>プレイヤー名</p><input id="pname" maxlength="8" autocomplete="off" placeholder="プレイヤー"></label>
+    <div class="top2">
+      <button class="b mode" id="mMulti">マルチ<small>オンライン対戦</small></button>
+      <button class="b mode" id="mSolo">ソロ<small>vs CPU</small></button>
+    </div>
+  </div>
+  <div class="ov" id="mp" hidden>
+    <h1 class="t">マルチ</h1>
+    <button class="b big" id="mCreate">ロビーを作る</button>
+    <p>または  コードを入力</p>
+    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+    <button class="b big" id="mJoin">ロビーに入る</button>
+    <p id="mpErr"></p>
+    <button class="b" id="mpBack" style="padding:.5em 1.2em">もどる</button>
+  </div>
+  <div class="ov" id="opts" hidden>
+    <h1 class="t" id="optT">ゲーム設定</h1>
+    <p>残機</p><div class="sel" id="oLife"></div>
+    <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
+    <p>コマンド 制限時間</p><div class="sel" id="oTime"></div>
+    <button class="b big" id="start">スタート</button>
+    <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
+  </div>
+  <div class="ov" id="wait" hidden>
+    <h1 class="t">ロビー</h1>
+    <p>部屋コード</p>
+    <div class="codeview" id="roomCode"></div>
+    <p>相手を 待っています…</p>
+    <button class="b" id="waitBack" style="padding:.5em 1.2em">やめる</button>
+  </div>
+  
+<div class="ov" id="over" hidden>
+    <h1 id="ovT"></h1>
+    <p id="ovP"></p>
+    <button class="b big" id="again">もういちど</button>
+    <button class="b" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
+  </div>
+</div>
+
+<script>
+/* ===== ルール設定 ===== */
+const ACTIONS={
+  L:{name:'レモン',    cost:0,sp:'lemon'},
+  P:{name:'ピストル',  cost:2,sp:'pistol'},
+  B:{name:'バリアー',  cost:1,sp:'barrier'},
+  M:{name:'ミラー',    cost:2,sp:'mirror'},
+  K:{name:'かめはめ波',cost:4,sp:'kame'}
+};
+const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
+
+/* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
+   自作の絵に差し替えるときは SPRITES[名前] を
+   {img:'画像のURLまたはdata URI'} にするか、{p:{a:色,b:色},r:['ab','ba']} のように文字列で描いてください。 */
+const MISSING={p:{a:'#000000',b:'#f800f8'},r:['ab','ba']};
+const SPRITES={lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING};
+function spr(name,k=1){
+  const s=SPRITES[name];let el;
+  if(s.img){el=new Image();el.style.imageRendering='pixelated';el.style.height=`calc(${8*k}*var(--px))`;return el}
+  const w=Math.max(...s.r.map(x=>x.length)),h=s.r.length,u=8/Math.max(w,h)*k; // 長辺が 8*k px になるよう拡大
+  el=document.createElement('canvas');el.width=w;el.height=h;
+  const g=el.getContext('2d');
+  s.r.forEach((row,y)=>[...row].forEach((c,x)=>{if(s.p[c]){g.fillStyle=s.p[c];g.fillRect(x,y,1,1)}}));
+  el.style.width=`calc(${w*u}*var(--px))`;el.style.height=`calc(${h*u}*var(--px))`;
+  return el;
+}
+
+/* ===== 判定: x の行動が y に対して誰を倒すか 'y'(相手)/'x'(自分=反射)/null ===== */
+function hits(x,y){
+  if(x==='P'){ if(y==='L')return'y'; if(y==='M'||y==='K')return'x'; }
+  if(x==='K'){ if(y==='L'||y==='B'||y==='P')return'y'; if(y==='M')return'x'; }
+  return null;
+}
+function resolve(a,b){
+  const o={you:false,cpu:false};
+  const r1=hits(a,b); if(r1==='y')o.cpu=true; if(r1==='x')o.you=true;
+  const r2=hits(b,a); if(r2==='y')o.you=true; if(r2==='x')o.cpu=true;
+  return o;
+}
+function describe(a,b,o){
+  const N=k=>ACTIONS[k].name;
+  if(a===b&&'PK'.includes(a))return `おたがい ${N(a)}！ ひきわけ！`;
+  if(o.you&&o.cpu)return 'あいうち！';
+  if(a==='L'&&b==='L')return 'レモンを チャージした！';
+  const pair=(x,y)=>{
+    if(x==='B'&&y==='P')return 'バリアーが ピストルを ふせいだ！';
+    if(y==='M'&&'PK'.includes(x))return `ミラーが ${N(x)}を はねかえした！`;
+    if(x==='K'&&y==='P')return 'かめはめ波が ピストルを うちやぶった！';
+    if(x==='K'&&y==='B')return 'かめはめ波は バリアーを つきぬけた！';
+    if('PK'.includes(x)&&y==='L')return `${N(x)}が レモンに めいちゅう！`;
+    return null;
+  };
+  return pair(a,b)||pair(b,a)||(o.you||o.cpu?'':'しかし なにもおこらない！');
+}
+
+/* ===== 状態・オプション ===== */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const opt={lives:1,showOpp:true,timer:false};
+const names={you:'プレイヤー',cpu:'CPU'}; // 画面に出す名前(you=自分 / cpu=相手)
+function readName(){const v=Array.from($('pname').value.trim()).slice(0,8).join('');names.you=v||'プレイヤー';try{localStorage.setItem('ccl_name',v)}catch(e){}}
+let S,busy=true,tmo=null;
+
+function draw(){
+  $('hpY').textContent='♥'.repeat(S.you.hp)||'-';
+  $('hpC').textContent='♥'.repeat(S.cpu.hp)||'-';
+  $('lmY').textContent=S.you.l;
+  $('lmC').textContent=(opt.showOpp&&S.cpu.l!=null)?S.cpu.l:'？';
+  document.querySelectorAll('#cmd .b').forEach(b=>{b.disabled=busy||ACTIONS[b.dataset.a].cost>S.you.l});
+}
+function say(t){$('msg').textContent=t}
+
+function buildButtons(){
+  document.querySelectorAll('#cmd .b').forEach(b=>{
+    const a=ACTIONS[b.dataset.a];b.replaceChildren();
+    const tx=document.createElement('span');
+    tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
+    b.append(spr(a.sp,b.dataset.a==='L'?3:1.1),tx);
+  });
+}
+
+/* ===== 画面切り替え ===== */
+const show=id=>document.querySelectorAll('.ov').forEach(o=>o.hidden=o.id!==id);
+let mode='solo',ws=null,leaving=false;
+
+/* ===== 時間制限 ===== */
+function stopTimer(){clearTimeout(tmo);$('tbar').classList.remove('run');$('timer').classList.toggle('on',opt.timer)}
+function startTimer(){
+  stopTimer();if(!opt.timer)return;
+  const t=$('tbar');void t.offsetWidth;t.classList.add('run');
+  tmo=setTimeout(()=>{say('時間切れ！ レモンを チャージ');pick('L')},TIME_LIMIT*1000);
+}
+
+function cpuPick(){
+  const ok=Object.keys(ACTIONS).filter(k=>ACTIONS[k].cost<=S.cpu.l);
+  const w={L:S.cpu.l<2?4:2,P:2.5,B:2,M:2,K:S.cpu.l>=4?4:0};
+  const pool=ok.flatMap(k=>Array(Math.round((w[k]||1)*2)).fill(k));
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+/* ===== 演出(ソロ・オンライン共通) ===== */
+async function animate(a,b,who){
+  const fy=$('fxY'),fc=$('fxC');
+  say('CC…');await sleep(500);
+  [[fy,a],[fc,b]].forEach(([f,k])=>{
+    f.className='fx';f.replaceChildren(spr(ACTIONS[k].sp,k==='K'?2:1.4));void f.offsetWidth;f.classList.add('show');
+  });
+  say(`${names.you}: ${ACTIONS[a].name}！　${names.cpu}: ${ACTIONS[b].name}！`);
+  await sleep(700);
+  if('PK'.includes(a)){fy.classList.remove('show');fy.classList.add('fly')}
+  if('PK'.includes(b)){fc.classList.remove('show');fc.classList.add('fly')}
+  await sleep(750);
+  if(b==='M'&&'PK'.includes(a)){fy.classList.remove('fly');fy.classList.add('back')}
+  if(a==='M'&&'PK'.includes(b)){fc.classList.remove('fly');fc.classList.add('back')}
+  const o=resolve(a,b);
+  say(describe(a,b,o));
+  if(o.you)$('stY').classList.add('blink');
+  if(o.cpu)$('stC').classList.add('blink');
+  if(o.you||o.cpu)$('arena').classList.add('flash');
+  await sleep(900);
+  ['stY','stC'].forEach(i=>$(i).classList.remove('blink'));$('arena').classList.remove('flash');
+  fy.className='fx';fc.className='fx';fy.replaceChildren();fc.replaceChildren();
+  return o;
+}
+function after(){
+  draw();
+  if(S.you.hp<=0||S.cpu.hp<=0){
+    const y=S.you.hp<=0,c=S.cpu.hp<=0;
+    return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
+      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
+  }
+  say(`${names.you}は どうする？`);busy=false;draw();startTimer();
+}
+function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t;$('ovP').textContent=p;setTimeout(()=>show('over'),700)}
+
+async function pick(a){
+  if(busy)return;busy=true;stopTimer();draw();
+  S.you.l-=ACTIONS[a].cost;draw();
+  if(mode==='online'){say(`${names.cpu}の 選択を 待っています…`);return send({t:'act',a})}
+  const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
+  const o=await animate(a,b,'CPU');
+  if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
+  if(o.you)S.you.hp--; if(o.cpu)S.cpu.hp--;
+  after();
+}
+let gid=0; // 試合ID: 開幕演出中に退出・切断されたときに続きを止める
+async function begin(){
+  const g=++gid;
+  S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
+  $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
+  show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
+  await sleep(1500);if(g!==gid)return;
+  busy=false;draw();say(`${names.you}は どうする？`);startTimer();
+}
+
+/* ===== オンライン ===== */
+const send=m=>ws&&ws.readyState===1&&ws.send(JSON.stringify(m));
+function connect(onopen){
+  leaving=false;
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=onopen;
+  ws.onmessage=e=>onMsg(JSON.parse(e.data));
+  ws.onclose=()=>{if(!leaving&&mode==='online'){showOver('接続エラー','サーバーとの接続が切断されました')}};
+}
+function leave(){gid++;leaving=true;if(ws)ws.close();ws=null;mode='solo';stopTimer();show('top')}
+async function onMsg(m){
+  if(m.t==='created'){$('roomCode').textContent=m.code;show('wait')}
+  else if(m.t==='err'){leaving=true;ws.close();$('mpErr').textContent=m.msg;show('mp')}
+  else if(m.t==='start'){Object.assign(opt,m.opts);names.you=m.names[m.you];names.cpu=m.names[1-m.you];begin();if(!opt.showOpp)S.cpu.l=null;draw()}
+  else if(m.t==='res'){
+    const o=await animate(m.a,m.b,'あいて');
+    S.you=m.you;S.cpu=m.opp;after();
+  }
+  else if(m.t==='left'){leaving=true;showOver(`${names.cpu}が 退出`,`${names.cpu}が ロビーから 抜けました`)}
+}
+
+/* ===== 初期化 ===== */
+buildButtons();
+document.querySelectorAll('#cmd .b').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.a)));
+addEventListener('keydown',e=>{const k={1:'L',2:'P',3:'B',4:'M',5:'K'}[e.key];
+  if(k&&!$('cmd').querySelector(`[data-a=${k}]`).disabled)pick(k)});
+function makeSel(id,items,key){
+  const box=$(id);
+  items.forEach(([label,val])=>{
+    const b=document.createElement('button');b.className='b'+(opt[key]===val?' on':'');b.textContent=label;
+    b.onclick=()=>{opt[key]=val;[...box.children].forEach(c=>c.classList.toggle('on',c===b))};
+    box.append(b);
+  });
+}
+makeSel('oLife',[['♥×1',1],['♥♥×2',2],['♥♥♥×3',3]],'lives');
+makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
+makeSel('oTime',[['なし',false],['3秒',true]],'timer');
+
+$('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ 設定';$('start').textContent='スタート';show('opts')};
+$('mMulti').onclick=()=>{readName();$('mpErr').textContent='';show('mp')};
+$('mCreate').onclick=()=>{mode='online';$('optT').textContent='ロビー 設定';$('start').textContent='ロビーを作る';show('opts')};
+$('mJoin').onclick=()=>{
+  const c=$('code').value.trim().toUpperCase();
+  if(c.length!==4){$('mpErr').textContent='4文字のコードを入力';return}
+  mode='online';$('mpErr').textContent='';connect(()=>send({t:'join',code:c,name:names.you}));
+};
+$('start').onclick=()=>{if(mode==='solo')begin();else connect(()=>send({t:'create',name:names.you,opts:{lives:opt.lives,showOpp:opt.showOpp,timer:opt.timer}}))};
+$('optBack').onclick=()=>show(mode==='solo'?'top':'mp');
+$('mpBack').onclick=()=>show('top');
+$('waitBack').onclick=leave;
+$('toTitle').onclick=leave;
+$('again').onclick=()=>{if(mode==='solo')begin();else{send({t:'again'});$('ovP').textContent=`${names.cpu}の 返事を 待っています…`}};
+try{$('pname').value=localStorage.getItem('ccl_name')||''}catch(e){}
+S={you:{l:0,hp:1},cpu:{l:0,hp:1}};draw();
+</script>
+</body>
+</html>

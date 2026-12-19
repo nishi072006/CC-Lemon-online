@@ -87,6 +87,9 @@ wss.on('connection', ws => {
       if (!(a in COST) || r.ch[ws.idx] || COST[a] > r.st[ws.idx].l) return;
       r.ch[ws.idx] = a;
       if (r.ch[0] && r.ch[1]) resolveTurn(r);
+    } else if (m.t === 'surrender' && ws.room && ws.room.started) {
+      const r = ws.room; r.started = false; clearTimeout(r.to);
+      r.players.forEach(p => { if (p !== ws) send(p, { t:'surrendered' }); });
     } else if (m.t === 'again' && ws.room && ws.room.players.length === 2 && !ws.room.started) {
       const r = ws.room; r.again[ws.idx] = true;
       if (r.again[0] && r.again[1]) startGame(r);

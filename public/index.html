@@ -29,6 +29,9 @@
      --t 通常文 / --h 見出し・大きいボタン / --H コード表示 / --s 小さい補足
      画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
   --t:12px; --h:24px; --H:36px; --s:12px;
+  /* 戦闘中の立ち位置(画面の端からの距離)。小さいほど端に寄って、2人が離れます */
+  --you-x:22%; --opp-x:22%;
+  --fly-x:52;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -52,18 +55,18 @@ canvas{image-rendering:pixelated;display:block}
 .status.blink{animation:blink .15s 6}
 @keyframes blink{50%{opacity:0}}
 .fx{position:absolute;opacity:0}
-#fxC{right:30%;top:28%}
-#fxY{left:30%;bottom:26%}
+#fxC{right:var(--opp-x);top:28%}
+#fxY{left:var(--you-x);bottom:26%}
 .fx.show{opacity:1;animation:pop .35s steps(4)}
 @keyframes pop{from{transform:scale(.2)}to{transform:scale(1)}}
 #fxY.fly{animation:flyY .7s steps(8) forwards}
 #fxC.fly{animation:flyC .7s steps(8) forwards}
-@keyframes flyY{to{transform:translate(calc(var(--px)*34),calc(var(--px)*-26));opacity:1}}
-@keyframes flyC{to{transform:translate(calc(var(--px)*-34),calc(var(--px)*26));opacity:1}}
+@keyframes flyY{to{transform:translate(calc(var(--px)*var(--fly-x)),calc(var(--px)*-26));opacity:1}}
+@keyframes flyC{to{transform:translate(calc(var(--px)*var(--fly-x)*-1),calc(var(--px)*26));opacity:1}}
 #fxY.back{animation:bkY .7s steps(8) forwards}
 #fxC.back{animation:bkC .7s steps(8) forwards}
-@keyframes bkY{from{transform:translate(calc(var(--px)*34),calc(var(--px)*-26))}to{transform:none}}
-@keyframes bkC{from{transform:translate(calc(var(--px)*-34),calc(var(--px)*26))}to{transform:none}}
+@keyframes bkY{from{transform:translate(calc(var(--px)*var(--fly-x)),calc(var(--px)*-26))}to{transform:none}}
+@keyframes bkC{from{transform:translate(calc(var(--px)*var(--fly-x)*-1),calc(var(--px)*26))}to{transform:none}}
 .flash{animation:fl .5s steps(2) 1}
 @keyframes fl{50%{filter:brightness(1.6)}}
 
@@ -98,6 +101,9 @@ canvas{image-rendering:pixelated;display:block}
 #pname{width:min(80%,12em);text-transform:none}
 .nm p{margin:0 0 6px}
 @media (min-width:480px) and (min-height:640px){:root{--t:24px;--h:36px;--H:60px}}
+#pauseBtn{position:absolute;top:8px;right:8px;z-index:2;padding:.3em .8em;justify-content:center;font-size:var(--t)}
+.pcol{display:flex;flex-direction:column;gap:10px;align-items:center}
+.pcol[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -106,6 +112,7 @@ canvas{image-rendering:pixelated;display:block}
     <div id="stC" class="status box"><span id="nmC">CPU</span><br>のこり <span class="hearts" id="hpC"></span><br><span id="lmCrow">🍋 × <span id="lmC">0</span></span></div>
     <div id="fxC" class="fx"></div>
     <div id="fxY" class="fx"></div>
+    <button class="b" id="pauseBtn">ポーズ</button>
     <div id="stY" class="status box"><span id="nmY">あなた</span><br>のこり <span class="hearts" id="hpY"></span><br>🍋 × <span id="lmY">0</span></div>
   </div>
   <div id="msg" class="box">CCレモン！</div>
@@ -136,9 +143,9 @@ canvas{image-rendering:pixelated;display:block}
     <button class="b" id="mpBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="opts" hidden>
-    <h1 class="t" id="optT">ゲーム設定</h1>
+    <h1 class="t" id="optT">ゲームせってい</h1>
     <p>残機</p><div class="sel" id="oLife"></div>
-    <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
+    <p>相手のレモン数 ひょうじ</p><div class="sel" id="oShow"></div>
     <p>コマンド 制限時間</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
     <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
@@ -151,7 +158,20 @@ canvas{image-rendering:pixelated;display:block}
     <button class="b" id="waitBack" style="padding:.5em 1.2em">やめる</button>
   </div>
   
-<div class="ov" id="over" hidden>
+<div class="ov" id="pause" hidden>
+    <h1 class="t">ポーズ</h1>
+    <div class="pcol" id="pMenu">
+      <button class="b big" id="pResume">さいかい</button>
+      <button class="b big" id="pSurrender">降参する</button>
+      <!-- 今後の機能のボタンはここに追加 -->
+    </div>
+    <div class="pcol" id="pConfirm" hidden>
+      <p>ほんとうに 降参しますか？</p>
+      <button class="b big" id="pYes">はい</button>
+      <button class="b big" id="pNo">いいえ</button>
+    </div>
+  </div>
+  <div class="ov" id="over" hidden>
     <h1 id="ovT"></h1>
     <p id="ovP"></p>
     <button class="b big" id="again">もういちど</button>
@@ -170,7 +190,7 @@ const ACTIONS={
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
 /* 結果メッセージの表示時間(ミリ秒) */
-const MSG_MS={charge:600, other:1200}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
+const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
@@ -270,6 +290,7 @@ let mode='solo',ws=null,leaving=false;
 function stopTimer(){clearTimeout(tmo);$('tbar').classList.remove('run');$('timer').classList.toggle('on',opt.timer)}
 function startTimer(){
   stopTimer();if(!opt.timer)return;
+  if(mode==='solo'&&!$('pause').hidden)return; // ポーズ中は進めない(ソロのみ)
   const t=$('tbar');void t.offsetWidth;t.classList.add('run');
   tmo=setTimeout(()=>{say('時間切れ！ レモンを チャージ');pick('L')},TIME_LIMIT*1000);
 }
@@ -303,8 +324,8 @@ async function animate(a,b,who){
   [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
     f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE));void f.offsetWidth;f.classList.add('show');
   });
-  say(`${names.you}: ${ACTIONS[a].name}！　${names.cpu}: ${ACTIONS[b].name}！`);
-  await sleep(700);
+  say(`${names.you}: ${ACTIONS[a].name}！　　${names.cpu}: ${ACTIONS[b].name}！`);
+  await sleep(800);
   if('PK'.includes(a)){fy.classList.remove('show');fy.classList.add('fly')}
   if('PK'.includes(b)){fc.classList.remove('show');fc.classList.add('fly')}
   await sleep(750);
@@ -323,11 +344,12 @@ async function animate(a,b,who){
   return o;
 }
 function after(){
+  if(ended)return;
   draw();
   if(S.you.hp<=0||S.cpu.hp<=0){
     const y=S.you.hp<=0,c=S.cpu.hp<=0;
     return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
-      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
+      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 敗北してしまった...');
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
@@ -336,20 +358,20 @@ function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t
 async function pick(a){
   if(busy)return;busy=true;stopTimer();draw();
   S.you.l-=ACTIONS[a].cost;draw();
-  if(mode==='online'){say(`${names.cpu}の 選択を 待っています…`);return send({t:'act',a})}
+  if(mode==='online'){say(`${names.cpu}の コマンドを 待っています…`);return send({t:'act',a})}
   const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
   const o=await animate(a,b,'CPU');
   if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
   if(o.you)S.you.hp--; if(o.cpu)S.cpu.hp--;
   after();
 }
-let gid=0; // 試合ID: 開幕演出中に退出・切断されたときに続きを止める
+let gid=0,ended=false; // 試合ID: 開幕演出中に退出・切断されたときに続きを止める
 async function begin(){
-  const g=++gid;
+  const g=++gid;ended=false;
   S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
   $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
   show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
-  await sleep(1500);if(g!==gid)return;
+  await sleep(3000);if(g!==gid)return;
   busy=false;draw();say(`${names.you}は どうする？`);startTimer();
 }
 
@@ -368,8 +390,14 @@ async function onMsg(m){
   else if(m.t==='err'){leaving=true;ws.close();$('mpErr').textContent=m.msg;show('mp')}
   else if(m.t==='start'){Object.assign(opt,m.opts);names.you=m.names[m.you];names.cpu=m.names[1-m.you];begin();if(!opt.showOpp)S.cpu.l=null;draw()}
   else if(m.t==='res'){
+    if(ended)return;
     const o=await animate(m.a,m.b,'あいて');
     S.you=m.you;S.cpu=m.opp;after();
+  }
+  else if(m.t==='surrendered'){
+    ended=true;gid++;busy=true;stopTimer();draw();$('pause').hidden=true;
+    say('降参が えらばれました');await sleep(2000);
+    showOver('しょうり！','バトルに 勝利した！');
   }
   else if(m.t==='left'){leaving=true;showOver(`${names.cpu}が 退出`,`${names.cpu}が ロビーから 抜けました`)}
 }
@@ -377,7 +405,7 @@ async function onMsg(m){
 /* ===== 初期化 ===== */
 buildButtons();
 document.querySelectorAll('#cmd .b').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.a)));
-addEventListener('keydown',e=>{const k={1:'L',2:'P',3:'B',4:'M',5:'K'}[e.key];
+addEventListener('keydown',e=>{if(!$('pause').hidden)return;const k={1:'L',2:'P',3:'B',4:'M',5:'K'}[e.key];
   if(k&&!$('cmd').querySelector(`[data-a=${k}]`).disabled)pick(k)});
 function makeSel(id,items,key){
   const box=$(id);
@@ -387,13 +415,13 @@ function makeSel(id,items,key){
     box.append(b);
   });
 }
-makeSel('oLife',[['♥×1',1],['♥♥×2',2],['♥♥♥×3',3]],'lives');
-makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
-makeSel('oTime',[['なし',false],['3秒',true]],'timer');
+makeSel('oLife',[['♥×1',1],['♥×2',2],['♥×3',3]],'lives');
+makeSel('oShow',[['ひょうじ',true],['隠す',false]],'showOpp');
+makeSel('oTime',[['なし',false],['あり',true]],'timer');
 
-$('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ 設定';$('start').textContent='スタート';show('opts')};
+$('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ せってい';$('start').textContent='スタート';show('opts')};
 $('mMulti').onclick=()=>{readName();$('mpErr').textContent='';show('mp')};
-$('mCreate').onclick=()=>{mode='online';$('optT').textContent='ロビー 設定';$('start').textContent='ロビーを作る';show('opts')};
+$('mCreate').onclick=()=>{mode='online';$('optT').textContent='ロビー せってい';$('start').textContent='ロビーを作る';show('opts')};
 $('mJoin').onclick=()=>{
   const c=$('code').value.trim().toUpperCase();
   if(c.length!==4){$('mpErr').textContent='4文字のコードを入力';return}
@@ -405,6 +433,18 @@ $('mpBack').onclick=()=>show('top');
 $('waitBack').onclick=leave;
 $('toTitle').onclick=leave;
 $('again').onclick=()=>{if(mode==='solo')begin();else{send({t:'again'});$('ovP').textContent=`${names.cpu}の 返事を 待っています…`}};
+/* ポーズ・降参 */
+function openPause(){$('pMenu').hidden=false;$('pConfirm').hidden=true;$('pause').hidden=false;if(mode==='solo')stopTimer()}
+function closePause(){$('pause').hidden=true;if(mode==='solo'&&!busy)startTimer()}
+function surrender(){
+  $('pause').hidden=true;ended=true;
+  if(mode==='online')send({t:'surrender'});
+  showOver('降参した','バトルに 敗北した...');
+}
+$('pauseBtn').onclick=openPause;$('pResume').onclick=closePause;
+$('pSurrender').onclick=()=>{$('pMenu').hidden=true;$('pConfirm').hidden=false};
+$('pNo').onclick=()=>{$('pConfirm').hidden=true;$('pMenu').hidden=false};
+$('pYes').onclick=surrender;
 try{$('pname').value=localStorage.getItem('ccl_name')||''}catch(e){}
 S={you:{l:0,hp:1},cpu:{l:0,hp:1}};draw();
 </script>

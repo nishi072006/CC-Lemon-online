@@ -30,8 +30,8 @@
      画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
   --t:12px; --h:24px; --H:36px; --s:12px;
   /* 戦闘中の立ち位置(画面の端からの距離)。小さいほど端に寄って、2人が離れます */
-  --you-x:22%; --opp-x:22%;
-  --fly-x:52;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
+  --you-x:18%; --opp-x:18%;
+  --fly-x:62;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -161,12 +161,12 @@ canvas{image-rendering:pixelated;display:block}
 <div class="ov" id="pause" hidden>
     <h1 class="t">ポーズ</h1>
     <div class="pcol" id="pMenu">
-      <button class="b big" id="pResume">さいかい</button>
-      <button class="b big" id="pSurrender">降参する</button>
+      <button class="b big" id="pResume">再開</button>
+      <button class="b big" id="pSurrender">あきらめる</button>
       <!-- 今後の機能のボタンはここに追加 -->
     </div>
     <div class="pcol" id="pConfirm" hidden>
-      <p>ほんとうに 降参しますか？</p>
+      <p>本当に あきらめますか？</p>
       <button class="b big" id="pYes">はい</button>
       <button class="b big" id="pNo">いいえ</button>
     </div>
@@ -174,7 +174,7 @@ canvas{image-rendering:pixelated;display:block}
   <div class="ov" id="over" hidden>
     <h1 id="ovT"></h1>
     <p id="ovP"></p>
-    <button class="b big" id="again">もういちど</button>
+    <button class="b big" id="again">もう一度ｔ</button>
     <button class="b" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
   </div>
 </div>
@@ -194,7 +194,7 @@ const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=そ�
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
-const SIZE={L:2.1,P:2.1,B:2.1,M:2.1,K:3};              // 行動ごとの基本の大きさ
+const SIZE={L:3,P:3,B:3,M:3,K:3};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
    自作の絵に差し替えるときは SPRITES[名前] を
@@ -348,8 +348,8 @@ function after(){
   draw();
   if(S.you.hp<=0||S.cpu.hp<=0){
     const y=S.you.hp<=0,c=S.cpu.hp<=0;
-    return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
-      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 敗北してしまった...');
+    return showOver(y&&c?'引き分け':c?`${names.cpu}を たおした！`:`${names.cpu}は たおれた！`,
+      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
@@ -370,7 +370,7 @@ async function begin(){
   const g=++gid;ended=false;
   S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
   $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
-  show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
+  show('');busy=true;draw();say(`${names.cpu}が 勝負を しかけてきた！`);
   await sleep(3000);if(g!==gid)return;
   busy=false;draw();say(`${names.you}は どうする？`);startTimer();
 }
@@ -396,7 +396,7 @@ async function onMsg(m){
   }
   else if(m.t==='surrendered'){
     ended=true;gid++;busy=true;stopTimer();draw();$('pause').hidden=true;
-    say('降参が えらばれました');await sleep(2000);
+    say('こうさんが えらばれました');await sleep(2000);
     showOver('しょうり！','バトルに 勝利した！');
   }
   else if(m.t==='left'){leaving=true;showOver(`${names.cpu}が 退出`,`${names.cpu}が ロビーから 抜けました`)}
@@ -439,7 +439,7 @@ function closePause(){$('pause').hidden=true;if(mode==='solo'&&!busy)startTimer(
 function surrender(){
   $('pause').hidden=true;ended=true;
   if(mode==='online')send({t:'surrender'});
-  showOver('降参した','バトルに 敗北した...');
+  showOver('こうさんした','バトルに 敗北した...');
 }
 $('pauseBtn').onclick=openPause;$('pResume').onclick=closePause;
 $('pSurrender').onclick=()=>{$('pMenu').hidden=true;$('pConfirm').hidden=false};

@@ -30,8 +30,8 @@
      画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
   --t:12px; --h:24px; --H:36px; --s:12px;
   /* 戦闘中の立ち位置(画面の端からの距離)。小さいほど端に寄って、2人が離れます */
-  --you-x:18%; --opp-x:18%;
-  --fly-x:62;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
+  --you-x:12%; --opp-x:12%;
+  --fly-x:72;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -174,7 +174,7 @@ canvas{image-rendering:pixelated;display:block}
   <div class="ov" id="over" hidden>
     <h1 id="ovT"></h1>
     <p id="ovP"></p>
-    <button class="b big" id="again">もう一度ｔ</button>
+    <button class="b big" id="again">もう一度</button>
     <button class="b" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
   </div>
 </div>
@@ -194,6 +194,7 @@ const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=そ�
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const FLIP_OPP=true;  // 戦闘中、相手側の絵(_opp)を左右反転して表示する。反転済みの画像を自分で用意したら false
 const SIZE={L:3,P:3,B:3,M:3,K:3};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
@@ -213,18 +214,20 @@ const SPRITES={
   lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,_missing:MISSING};
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const n=ACTIONS[k].sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:ACTIONS[k].sp};
-function spr(name,k=1){
+function spr(name,k=1,flip=false){
   const s=SPRITES[name];let el;
   if(s.img){
     el=new Image();el.src=s.img;el.style.imageRendering='pixelated';
     el.style.height=`calc(${8*k}*var(--px))`;           // 高さ基準で拡大(幅は自動)
     el.onerror=()=>el.replaceWith(spr('_missing',k));    // 画像が無ければ仮絵
+    if(flip)el.style.transform='scaleX(-1)';             // 左右反転(元画像は変えない)
     return el}
   const w=Math.max(...s.r.map(x=>x.length)),h=s.r.length,u=8/Math.max(w,h)*k; // 長辺が 8*k px になるよう拡大
   el=document.createElement('canvas');el.width=w;el.height=h;
   const g=el.getContext('2d');
   s.r.forEach((row,y)=>[...row].forEach((c,x)=>{if(s.p[c]){g.fillStyle=s.p[c];g.fillRect(x,y,1,1)}}));
   el.style.width=`calc(${w*u}*var(--px))`;el.style.height=`calc(${h*u}*var(--px))`;
+  if(flip)el.style.transform='scaleX(-1)';
   return el;
 }
 
@@ -278,7 +281,7 @@ function buildButtons(){
     const a=ACTIONS[b.dataset.a];b.replaceChildren();
     const tx=document.createElement('span');
     tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
-    b.append(spr(spriteName(b.dataset.a,'y'),b.dataset.a==='L'?3:1.1),tx);
+    b.append(spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?3:1.1),tx); // コマンド一覧は「相手側の絵」を反転せずに使う
   });
 }
 
@@ -322,7 +325,7 @@ async function animate(a,b,who){
   const fy=$('fxY'),fc=$('fxC');
   say('CC…');await sleep(500);
   [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
-    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE));void f.offsetWidth;f.classList.add('show');
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE,sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
   });
   say(`${names.you}: ${ACTIONS[a].name}！　　${names.cpu}: ${ACTIONS[b].name}！`);
   await sleep(800);

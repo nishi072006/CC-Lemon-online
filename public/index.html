@@ -138,8 +138,8 @@ canvas{image-rendering:pixelated;display:block}
   <div class="ov" id="opts" hidden>
     <h1 class="t" id="optT">ゲーム設定</h1>
     <p>残機</p><div class="sel" id="oLife"></div>
-    <p>相手のレモン数 ひょうじ</p><div class="sel" id="oShow"></div>
-    <p>コマンド せいげん時間</p><div class="sel" id="oTime"></div>
+    <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
+    <p>コマンド 制限時間</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
     <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
   </div>
@@ -170,16 +170,33 @@ const ACTIONS={
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
 /* 結果メッセージの表示時間(ミリ秒) */
-const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
+const MSG_MS={charge:600, other:1200}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
+const JUICE_N=14; // 果汁の粒の数
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
    自作の絵に差し替えるときは SPRITES[名前] を
    {img:'画像のURLまたはdata URI'} にするか、{p:{a:色,b:色},r:['ab','ba']} のように文字列で描いてください。 */
 const MISSING={p:{a:'#000000',b:'#f800f8'},r:['ab','ba']};
-const SPRITES={lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING};
+const SPRITES={
+  lemon_you:{img:'/assets/img/lemon_you.png'},  // 自分側のレモン(左下に表示)
+  lemon_opp:{img:'/assets/img/lemon_opp.png'},  // 相手側のレモン(右上に表示)
+  juice:{img:'/assets/img/juice.png'},          // レモン果汁(4×4)
+  pistol_you:{img:'/assets/img/pistol_you.png'},   pistol_opp:{img:'/assets/img/pistol_opp.png'},
+  barrier_you:{img:'/assets/img/barrier_you.png'}, barrier_opp:{img:'/assets/img/barrier_opp.png'},
+  mirror_you:{img:'/assets/img/mirror_you.png'},   mirror_opp:{img:'/assets/img/mirror_opp.png'},
+  kame_you:{img:'/assets/img/kame_you.png'},       kame_opp:{img:'/assets/img/kame_opp.png'},
+  /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
+     左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
+  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,_missing:MISSING};
+// 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
+const spriteName=(k,side)=>{const n=ACTIONS[k].sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:ACTIONS[k].sp};
 function spr(name,k=1){
   const s=SPRITES[name];let el;
-  if(s.img){el=new Image();el.style.imageRendering='pixelated';el.style.height=`calc(${8*k}*var(--px))`;return el}
+  if(s.img){
+    el=new Image();el.src=s.img;el.style.imageRendering='pixelated';
+    el.style.height=`calc(${8*k}*var(--px))`;           // 高さ基準で拡大(幅は自動)
+    el.onerror=()=>el.replaceWith(spr('_missing',k));    // 画像が無ければ仮絵
+    return el}
   const w=Math.max(...s.r.map(x=>x.length)),h=s.r.length,u=8/Math.max(w,h)*k; // 長辺が 8*k px になるよう拡大
   el=document.createElement('canvas');el.width=w;el.height=h;
   const g=el.getContext('2d');
@@ -238,7 +255,7 @@ function buildButtons(){
     const a=ACTIONS[b.dataset.a];b.replaceChildren();
     const tx=document.createElement('span');
     tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
-    b.append(spr(a.sp,b.dataset.a==='L'?3:1.1),tx);
+    b.append(spr(spriteName(b.dataset.a,'y'),b.dataset.a==='L'?3:1.1),tx);
   });
 }
 
@@ -262,14 +279,29 @@ function cpuPick(){
 }
 
 /* ===== 演出(ソロ・オンライン共通) ===== */
+/* レモン果汁が弾ける演出(レモンのまま攻撃を受けたとき) */
+function burst(fx){
+  const ar=$('arena'),cx=fx.offsetLeft+fx.offsetWidth/2,cy=fx.offsetTop+fx.offsetHeight/2;
+  fx.style.opacity=0; // レモン本体は消える
+  for(let i=0;i<JUICE_N;i++){
+    const j=spr('juice',0.5);
+    j.style.position='absolute';j.style.pointerEvents='none';j.style.left=cx+'px';j.style.top=cy+'px';ar.append(j);
+    const ang=Math.random()*Math.PI*2,d=40+Math.random()*80,dx=Math.cos(ang)*d,dy=Math.sin(ang)*d;
+    j.animate([
+      {transform:'translate(0,0)',opacity:1},
+      {transform:`translate(${dx*.7}px,${dy*.7-30}px)`,opacity:1,offset:.5},
+      {transform:`translate(${dx}px,${dy+50}px)`,opacity:0}
+    ],{duration:700+Math.random()*400,easing:'ease-out'}).onfinish=()=>j.remove();
+  }
+}
 async function animate(a,b,who){
   const fy=$('fxY'),fc=$('fxC');
   say('CC…');await sleep(500);
-  [[fy,a],[fc,b]].forEach(([f,k])=>{
-    f.className='fx';f.replaceChildren(spr(ACTIONS[k].sp,k==='K'?2:1.4));void f.offsetWidth;f.classList.add('show');
+  [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),k==='K'?2:1.4));void f.offsetWidth;f.classList.add('show');
   });
-  say(`${names.you}: ${ACTIONS[a].name}！　　${names.cpu}: ${ACTIONS[b].name}！`);
-  await sleep(800);
+  say(`${names.you}: ${ACTIONS[a].name}！　${names.cpu}: ${ACTIONS[b].name}！`);
+  await sleep(700);
   if('PK'.includes(a)){fy.classList.remove('show');fy.classList.add('fly')}
   if('PK'.includes(b)){fc.classList.remove('show');fc.classList.add('fly')}
   await sleep(750);
@@ -277,12 +309,14 @@ async function animate(a,b,who){
   if(a==='M'&&'PK'.includes(b)){fc.classList.remove('fly');fc.classList.add('back')}
   const o=resolve(a,b);
   say(describe(a,b,o));
+  if(o.you&&a==='L')burst(fy);
+  if(o.cpu&&b==='L')burst(fc);
   if(o.you)$('stY').classList.add('blink');
   if(o.cpu)$('stC').classList.add('blink');
   if(o.you||o.cpu)$('arena').classList.add('flash');
   await sleep(a==='L'&&b==='L'?MSG_MS.charge:MSG_MS.other);
   ['stY','stC'].forEach(i=>$(i).classList.remove('blink'));$('arena').classList.remove('flash');
-  fy.className='fx';fc.className='fx';fy.replaceChildren();fc.replaceChildren();
+  fy.className='fx';fc.className='fx';fy.replaceChildren();fc.replaceChildren();fy.style.opacity=fc.style.opacity='';
   return o;
 }
 function after(){
@@ -290,7 +324,7 @@ function after(){
   if(S.you.hp<=0||S.cpu.hp<=0){
     const y=S.you.hp<=0,c=S.cpu.hp<=0;
     return showOver(y&&c?'引き分け':c?`${names.cpu} を倒した！`:`${names.cpu} に倒されてしまった・・・`,
-      y&&c?'二人とも たおれた！':c?`${names.cpu}との バトルに 勝利した！`:`${names.cpu}との バトルに 敗北してしまった...`);
+      y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
@@ -299,7 +333,7 @@ function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t
 async function pick(a){
   if(busy)return;busy=true;stopTimer();draw();
   S.you.l-=ACTIONS[a].cost;draw();
-  if(mode==='online'){say(`${names.cpu}の コマンドを 待っています…`);return send({t:'act',a})}
+  if(mode==='online'){say(`${names.cpu}の 選択を 待っています…`);return send({t:'act',a})}
   const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
   const o=await animate(a,b,'CPU');
   if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
@@ -312,7 +346,7 @@ async function begin(){
   S={you:{l:0,hp:opt.lives},cpu:{l:0,hp:opt.lives}};
   $('nmY').textContent=names.you;$('nmC').textContent=names.cpu;
   show('');busy=true;draw();say(`${names.cpu}が しょうぶを しかけてきた！`);
-  await sleep(3000);if(g!==gid)return;
+  await sleep(1500);if(g!==gid)return;
   busy=false;draw();say(`${names.you}は どうする？`);startTimer();
 }
 
@@ -350,8 +384,8 @@ function makeSel(id,items,key){
     box.append(b);
   });
 }
-makeSel('oLife',[['♥×1',1],['♥×2',2],['♥×3',3]],'lives');
-makeSel('oShow',[['ひょうじ',true],['かくす',false]],'showOpp');
+makeSel('oLife',[['♥×1',1],['♥♥×2',2],['♥♥♥×3',3]],'lives');
+makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
 makeSel('oTime',[['なし',false],['3秒',true]],'timer');
 
 $('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ 設定';$('start').textContent='スタート';show('opts')};

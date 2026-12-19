@@ -172,6 +172,9 @@ const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で
 /* 結果メッセージの表示時間(ミリ秒) */
 const MSG_MS={charge:600, other:1200}; // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
 const JUICE_N=14; // 果汁の粒の数
+/* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
+const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const SIZE={L:2.1,P:2.1,B:2.1,M:2.1,K:3};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
    自作の絵に差し替えるときは SPRITES[名前] を
@@ -298,7 +301,7 @@ async function animate(a,b,who){
   const fy=$('fxY'),fc=$('fxC');
   say('CC…');await sleep(500);
   [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
-    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),k==='K'?2:1.4));void f.offsetWidth;f.classList.add('show');
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE));void f.offsetWidth;f.classList.add('show');
   });
   say(`${names.you}: ${ACTIONS[a].name}！　${names.cpu}: ${ACTIONS[b].name}！`);
   await sleep(700);

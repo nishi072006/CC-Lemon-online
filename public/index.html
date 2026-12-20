@@ -203,6 +203,7 @@ const MSG_MS={charge:900, other:2000}; // charge=お互いレモン / other=そ�
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const SIDE_SCALE={y:1.5,c:1};  // 側ごとの倍率。y=自分 / c=相手。自分だけ大きくするなら y を大きく
 const FLIP_OPP=true;  // 戦闘中、相手側の絵(_opp)を左右反転して表示する。反転済みの画像を自分で用意したら false
 const SIZE={L:2.5,P:2.5,B:2.5,M:2.5,K:2.5};              // 行動ごとの基本の大きさ
 
@@ -359,7 +360,7 @@ async function animate(a,b,who){
   const fy=$('fxY'),fc=$('fxC');
   say('CC…');await sleep(500);
   [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
-    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE,sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE*SIDE_SCALE[sd],sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
   });
   say(`${names.you}: ${ACTIONS[a].name}！　　${names.cpu}: ${ACTIONS[b].name}！`);
   await sleep(800);
@@ -471,7 +472,7 @@ $('waitBack').onclick=leave;
 $('toTitle').onclick=leave;
 $('again').onclick=()=>{if(mode==='solo')begin();else{send({t:'again'});$('ovP').textContent=`${names.cpu}の 返事を 待っています…`}};
 /* 床・立ち位置 */
-document.documentElement.style.setProperty('--sprite-n',8*SIZE.L*BATTLE_SCALE);
+document.documentElement.style.setProperty('--sprite-n',8*SIZE.L*BATTLE_SCALE*SIDE_SCALE.c); // 相手側の標準の高さ(相手の上辺の位置合わせに使う)
 mountFloor('flY','floor_you');mountFloor('flC','floor_opp');
 addEventListener('resize',aim);aim();
 /* ポーズ・降参 */

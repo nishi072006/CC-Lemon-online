@@ -18,7 +18,11 @@
   --font:'x8y12pxDenkiChip','DotGothic16','DotGothic','MS Gothic','Hiragino Kaku Gothic ProN',monospace;
   /* ===== 配色(ここを書き換えるだけで全体の色が変わります) ===== */
   --bg1:#9691da; --bg2:#314673; --bg3:#181820;   /* 背景グラデ(上→下) */
-  --ground1:#CFCFCF; --ground2:#2E302F;           /* 地面 */
+  /* 戦闘画面の背景: 上と下の2つのグラデーション(それぞれ 開始色→中間色→終了色、向きは上→下) */
+  --sky1:#9691da; --sky2:#314673; --sky3:#181820;            /* 上側 */
+  --ground1:#111155; --ground2:#a5a5b3; --ground3:#5b5b66;   /* 下側 */
+  --sky-mid:.5; --ground-mid:.15;                             /* 中間色の位置(各グラデの 0=開始色の側 〜 1=終了色の側) */
+  --horizon:18%;                                             /* 上側と下側の境目の高さ(戦闘画面の上端からの位置) */
   --ink:#ffffff;                                  /* 文字色 */
   --line:#004ab1; --edge:#41405c;                 /* 枠線 / 枠の下の影 */
   --pan:#8f8f8f; --pan2:#2e2e2e;                  /* パネル(上→下) */
@@ -50,7 +54,9 @@ body{text-rendering:optimizeSpeed;-webkit-font-smoothing:none;background:var(--p
 canvas{image-rendering:pixelated;display:block}
 .box{border:3px solid var(--line);border-radius:12px;background:linear-gradient(var(--pan),var(--pan2));box-shadow:0 3px 0 var(--edge)}
 
-#arena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(transparent 62%,var(--ground1) 62%,var(--ground2))}
+#arena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(
+  var(--sky1),var(--sky2) calc(var(--horizon)*var(--sky-mid)),var(--sky3) var(--horizon),
+  var(--ground1) var(--horizon),var(--ground2) calc(var(--horizon) + (100% - var(--horizon))*var(--ground-mid)),var(--ground3))}
 .status{position:absolute;padding:.4em .8em;font-size:var(--t);line-height:1.5;min-width:9em}
 #stC{left:3%;top:4%}
 #stY{right:3%;bottom:6%}
@@ -170,7 +176,7 @@ canvas{image-rendering:pixelated;display:block}
 <div class="ov" id="pause" hidden>
     <h1 class="t">ポーズ</h1>
     <div class="pcol" id="pMenu">
-      <button class="b big" id="pResume">再開</button>
+      <button class="b big" id="pResume">もどる</button>
       <button class="b big" id="pSurrender">あきらめる</button>
       <!-- 今後の機能のボタンはここに追加 -->
     </div>
@@ -396,7 +402,7 @@ function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t
 async function pick(a){
   if(busy)return;busy=true;stopTimer();draw();
   S.you.l-=ACTIONS[a].cost;draw();
-  if(mode==='online'){say(`${names.cpu}の コマンドを 待っています…`);return send({t:'act',a})}
+  if(mode==='online'){say(`${names.cpu}の せんたくを 待っています…`);return send({t:'act',a})}
   const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
   const o=await animate(a,b,'CPU');
   if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
@@ -454,7 +460,7 @@ function makeSel(id,items,key){
   });
 }
 makeSel('oLife',[['♥×1',1],['♥×2',2],['♥×3',3]],'lives');
-makeSel('oShow',[['ひょうじ',true],['隠す',false]],'showOpp');
+makeSel('oShow',[['ひょうじ',true],['かくす',false]],'showOpp');
 makeSel('oTime',[['なし',false],['あり',true]],'timer');
 
 $('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ せってい';$('start').textContent='スタート';show('opts')};

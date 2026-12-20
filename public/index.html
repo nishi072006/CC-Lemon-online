@@ -30,7 +30,7 @@
      画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
   --t:12px; --h:24px; --H:36px; --s:12px;
   /* 戦闘中の立ち位置(画面の端からの距離)。小さいほど端に寄って、2人が離れます */
-  --you-x:14%; --opp-x:14%;
+  --you-x:8%; --opp-x:14%;
   /* 絵の足元の床(楕円)と、ステータス枠からの距離。攻撃の飛ぶ距離は自動計算です */
   --stand-gap:10px;   /* ステータス枠の端から絵の端までの距離(自分=下辺より上 / 相手=上辺より下) */
   --sprite-n:20;      /* 標準の絵の高さ(px単位の個数)。JSが SIZE.L×BATTLE_SCALE×8 で上書き */
@@ -63,7 +63,7 @@ canvas{image-rendering:pixelated;display:block}
 .fxw{position:absolute;left:0;right:0;bottom:50%;display:flex;justify-content:center;pointer-events:none} /* 絵の足元=床の縦の中心 */
 .fx img,.fx canvas{display:block}
 /* 自分: 絵の下辺が、ステータス枠の下辺(6%)より少し上 */
-#spY{--fw:calc(var(--px)*64);--fh:calc(var(--fw)*.25);--floor-dx:-90px;--floor-dy:30px;left:var(--you-x);bottom:calc(6% + var(--stand-gap) - var(--fh)/2)}
+#spY{--fw:calc(var(--px)*64);--fh:calc(var(--fw)*.25);--floor-dx:-200px;--floor-dy:30px;left:var(--you-x);bottom:calc(6% + var(--stand-gap) - var(--fh)/2)}
 /* 相手: 絵の上辺が、ステータス枠の上辺(4%)より少し下(足元は常に同じ高さ) */
 #spC{--fw:calc(var(--px)*36);--fh:calc(var(--fw)*.25);--floor-dx:0px;--floor-dy:0px;right:var(--opp-x);top:calc(4% + var(--stand-gap) + var(--sprite-h) - var(--fh)/2)}
 .fx.show{opacity:1;animation:pop .35s steps(4)}

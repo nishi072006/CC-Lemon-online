@@ -30,8 +30,11 @@
      画面が小さいとき(スマホ)の値。大きいとき(PC)の値は下の @media で上書き */
   --t:12px; --h:24px; --H:36px; --s:12px;
   /* 戦闘中の立ち位置(画面の端からの距離)。小さいほど端に寄って、2人が離れます */
-  --you-x:12%; --opp-x:12%;
-  --fly-x:72;   /* 攻撃が飛ぶ横の距離(2人を離したら大きく) */
+  --you-x:14%; --opp-x:14%;
+  /* 絵の足元の床(楕円)と、ステータス枠からの距離。攻撃の飛ぶ距離は自動計算です */
+  --stand-gap:10px;   /* ステータス枠の端から絵の端までの距離(自分=下辺より上 / 相手=上辺より下) */
+  --sprite-n:20;      /* 標準の絵の高さ(px単位の個数)。JSが SIZE.L×BATTLE_SCALE×8 で上書き */
+  --sprite-h:calc(var(--px)*var(--sprite-n));
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -54,19 +57,25 @@ canvas{image-rendering:pixelated;display:block}
 .hearts{color:var(--heart);letter-spacing:2px}
 .status.blink{animation:blink .15s 6}
 @keyframes blink{50%{opacity:0}}
-.fx{position:absolute;opacity:0}
-#fxC{right:var(--opp-x);top:28%}
-#fxY{left:var(--you-x);bottom:26%}
+.fx{position:relative;opacity:0}
+.spot{position:absolute;width:var(--fw);height:var(--fh)}
+.floor{position:absolute;inset:0}
+.fxw{position:absolute;left:0;right:0;bottom:50%;display:flex;justify-content:center;pointer-events:none} /* 絵の足元=床の縦の中心 */
+.fx img,.fx canvas{display:block}
+/* 自分: 絵の下辺が、ステータス枠の下辺(6%)より少し上 */
+#spY{--fw:calc(var(--px)*44);--fh:calc(var(--px)*11);left:var(--you-x);bottom:calc(6% + var(--stand-gap) - var(--fh)/2)}
+/* 相手: 絵の上辺が、ステータス枠の上辺(4%)より少し下(足元は常に同じ高さ) */
+#spC{--fw:calc(var(--px)*36);--fh:calc(var(--px)*9);right:var(--opp-x);top:calc(4% + var(--stand-gap) + var(--sprite-h) - var(--fh)/2)}
 .fx.show{opacity:1;animation:pop .35s steps(4)}
 @keyframes pop{from{transform:scale(.2)}to{transform:scale(1)}}
 #fxY.fly{animation:flyY .7s steps(8) forwards}
 #fxC.fly{animation:flyC .7s steps(8) forwards}
-@keyframes flyY{to{transform:translate(calc(var(--px)*var(--fly-x)),calc(var(--px)*-26));opacity:1}}
-@keyframes flyC{to{transform:translate(calc(var(--px)*var(--fly-x)*-1),calc(var(--px)*26));opacity:1}}
+@keyframes flyY{to{transform:translate(var(--fly-dx,0px),var(--fly-dy,0px));opacity:1}}
+@keyframes flyC{to{transform:translate(calc(var(--fly-dx,0px)*-1),calc(var(--fly-dy,0px)*-1));opacity:1}}
 #fxY.back{animation:bkY .7s steps(8) forwards}
 #fxC.back{animation:bkC .7s steps(8) forwards}
-@keyframes bkY{from{transform:translate(calc(var(--px)*var(--fly-x)),calc(var(--px)*-26))}to{transform:none}}
-@keyframes bkC{from{transform:translate(calc(var(--px)*var(--fly-x)*-1),calc(var(--px)*26))}to{transform:none}}
+@keyframes bkY{from{transform:translate(var(--fly-dx,0px),var(--fly-dy,0px))}to{transform:none}}
+@keyframes bkC{from{transform:translate(calc(var(--fly-dx,0px)*-1),calc(var(--fly-dy,0px)*-1))}to{transform:none}}
 .flash{animation:fl .5s steps(2) 1}
 @keyframes fl{50%{filter:brightness(1.6)}}
 
@@ -110,8 +119,8 @@ canvas{image-rendering:pixelated;display:block}
 <div id="app">
   <div id="arena">
     <div id="stC" class="status box"><span id="nmC">CPU</span><br>のこり <span class="hearts" id="hpC"></span><br><span id="lmCrow">🍋 × <span id="lmC">0</span></span></div>
-    <div id="fxC" class="fx"></div>
-    <div id="fxY" class="fx"></div>
+    <div class="spot" id="spC"><div class="floor" id="flC"></div><div class="fxw"><div id="fxC" class="fx"></div></div></div>
+    <div class="spot" id="spY"><div class="floor" id="flY"></div><div class="fxw"><div id="fxY" class="fx"></div></div></div>
     <button class="b" id="pauseBtn">ポーズ</button>
     <div id="stY" class="status box"><span id="nmY">あなた</span><br>のこり <span class="hearts" id="hpY"></span><br>🍋 × <span id="lmY">0</span></div>
   </div>
@@ -146,7 +155,7 @@ canvas{image-rendering:pixelated;display:block}
     <h1 class="t" id="optT">ゲームせってい</h1>
     <p>残機</p><div class="sel" id="oLife"></div>
     <p>相手のレモン数 ひょうじ</p><div class="sel" id="oShow"></div>
-    <p>コマンド 制限時間</p><div class="sel" id="oTime"></div>
+    <p>コマンド せいげん時間</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
     <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
   </div>
@@ -195,7 +204,7 @@ const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
 const FLIP_OPP=true;  // 戦闘中、相手側の絵(_opp)を左右反転して表示する。反転済みの画像を自分で用意したら false
-const SIZE={L:3,P:3,B:3,M:3,K:3};              // 行動ごとの基本の大きさ
+const SIZE={L:2.5,P:2.5,B:2.5,M:2.5,K:2.5};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
    自作の絵に差し替えるときは SPRITES[名前] を
@@ -204,7 +213,8 @@ const MISSING={p:{a:'#000000',b:'#f800f8'},r:['ab','ba']};
 const SPRITES={
   lemon_you:{img:'/assets/img/lemon_you.png'},  // 自分側のレモン(左下に表示)
   lemon_opp:{img:'/assets/img/lemon_opp.png'},  // 相手側のレモン(右上に表示)
-  juice:{img:'/assets/img/juice.png'},          // レモン果汁(4×4)
+  juice:{img:'/assets/img/juice.png'},
+  floor_you:{img:'/assets/img/floor_you.png'}, floor_opp:{img:'/assets/img/floor_opp.png'}, // 足元の床(楕円)。無ければ自動生成の楕円          // レモン果汁(4×4)
   pistol_you:{img:'/assets/img/pistol_you.png'},   pistol_opp:{img:'/assets/img/pistol_opp.png'},
   barrier_you:{img:'/assets/img/barrier_you.png'}, barrier_opp:{img:'/assets/img/barrier_opp.png'},
   mirror_you:{img:'/assets/img/mirror_you.png'},   mirror_opp:{img:'/assets/img/mirror_opp.png'},
@@ -307,8 +317,29 @@ function cpuPick(){
 
 /* ===== 演出(ソロ・オンライン共通) ===== */
 /* レモン果汁が弾ける演出(レモンのまま攻撃を受けたとき) */
+/* 攻撃が飛ぶ距離: 自分の足元→相手の足元を自動計算 */
+function aim(){
+  const y=$('spY').getBoundingClientRect(),c=$('spC').getBoundingClientRect(),st=$('arena').style;
+  st.setProperty('--fly-dx',((c.left+c.width/2)-(y.left+y.width/2))+'px');
+  st.setProperty('--fly-dy',((c.top+c.height/2)-(y.top+y.height/2))+'px');
+}
+/* 床: 画像(floor_you / floor_opp)があればそれ、無ければドット風の楕円を生成 */
+const FLOOR_CSS='width:100%;height:100%;display:block;image-rendering:pixelated';
+function ellipse(){
+  const w=24,h=6,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const nx=(x+.5-w/2)/(w/2),ny=(y+.5-h/2)/(h/2),d=nx*nx+ny*ny;
+    if(d<=1){g.fillStyle=d>.6?'#7dbb55':'#b4e08a';g.fillRect(x,y,1,1)}
+  }
+  c.style.cssText=FLOOR_CSS;return c;
+}
+function mountFloor(id,key){
+  const s=SPRITES[key];let n;
+  if(s&&s.img){n=new Image();n.src=s.img;n.style.cssText=FLOOR_CSS;n.onerror=()=>n.replaceWith(ellipse())}else n=ellipse();
+  $(id).replaceChildren(n);
+}
 function burst(fx){
-  const ar=$('arena'),cx=fx.offsetLeft+fx.offsetWidth/2,cy=fx.offsetTop+fx.offsetHeight/2;
+  const ar=$('arena'),A=ar.getBoundingClientRect(),R=fx.getBoundingClientRect(),cx=R.left-A.left+R.width/2,cy=R.top-A.top+R.height/2;
   fx.style.opacity=0; // レモン本体は消える
   for(let i=0;i<JUICE_N;i++){
     const j=spr('juice',0.5);
@@ -322,6 +353,7 @@ function burst(fx){
   }
 }
 async function animate(a,b,who){
+  aim();
   const fy=$('fxY'),fc=$('fxC');
   say('CC…');await sleep(500);
   [[fy,a,'y'],[fc,b,'c']].forEach(([f,k,sd])=>{
@@ -436,6 +468,10 @@ $('mpBack').onclick=()=>show('top');
 $('waitBack').onclick=leave;
 $('toTitle').onclick=leave;
 $('again').onclick=()=>{if(mode==='solo')begin();else{send({t:'again'});$('ovP').textContent=`${names.cpu}の 返事を 待っています…`}};
+/* 床・立ち位置 */
+document.documentElement.style.setProperty('--sprite-n',8*SIZE.L*BATTLE_SCALE);
+mountFloor('flY','floor_you');mountFloor('flC','floor_opp');
+addEventListener('resize',aim);aim();
 /* ポーズ・降参 */
 function openPause(){$('pMenu').hidden=false;$('pConfirm').hidden=true;$('pause').hidden=false;if(mode==='solo')stopTimer()}
 function closePause(){$('pause').hidden=true;if(mode==='solo'&&!busy)startTimer()}

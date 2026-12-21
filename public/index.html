@@ -392,7 +392,7 @@ function after(){
   draw();
   if(S.you.hp<=0||S.cpu.hp<=0){
     const y=S.you.hp<=0,c=S.cpu.hp<=0;
-    return showOver(y&&c?'引き分け':c?`${names.cpu}を たおした！`:`${names.cpu}は たおれた！`,
+    return showOver(y&&c?'引き分け':c?`${names.cpu}を たおした！`:`${names.you}は たおれた！`,
       y&&c?'二人とも たおれた！':c?'バトルに 勝利した！':'バトルに 負けてしまった...');
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();

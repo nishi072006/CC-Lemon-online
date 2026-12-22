@@ -366,6 +366,12 @@ function teamResolve(r) {
     if (f.hp <= 0) { f.alive = false; dead.push(i); }
   });
   dead.forEach(i => ev.push({ k:'out', to:i }));
+  const backwater = [0, 1].flatMap(side => {
+    const start = side * n;
+    const before = alive0.slice(start, start + n).filter(Boolean).length;
+    const after = teamSideAlive(r, side);
+    return before > 1 && after === 1 ? r.fighters.map((f, i) => Math.floor(i / n) === side && f.alive ? i : -1).filter(i => i >= 0) : [];
+  });
   const order = alive0.map((a, i) => a ? [i, Math.random()] : null).filter(Boolean)
     .sort((a, b) => r.opts.showOpp ? (lem0[b[0]] - lem0[a[0]] || a[1] - b[1]) : a[1] - b[1])
     .map(x => x[0]);
@@ -373,7 +379,7 @@ function teamResolve(r) {
   const over = aliveSides[0] === 0 || aliveSides[1] === 0
     ? { win:aliveSides.map((v, i) => v > 0 ? i : -1).filter(i => i >= 0), draw:aliveSides[0] === 0 && aliveSides[1] === 0 }
     : null;
-  teamSend(r, { t:'tres', order, acts, ev, over });
+  teamSend(r, { t:'tres', order, acts, ev, over, backwater });
   if (over) {
     r.state = 'over'; r.started = false; r.phase = 'over';
     clearTimeout(r.to); clearTimeout(r.wt); r.wait = null;

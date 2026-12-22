@@ -40,6 +40,9 @@
   --sprite-n:20;      /* 標準の絵の高さ(px単位の個数)。JSが SIZE.L×BATTLE_SCALE×8 で上書き */
   --sprite-h:calc(var(--px)*var(--sprite-n));
   --px:clamp(3px,min(1.2vw,.75vh),6px);
+  /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
+  --multi-status-width:11em; /* 例: 9em / 12em / 15em */
+  --backwater-text-color:#ffa735; /* 背水の陣ポップアップ文字色 */
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -93,7 +96,7 @@ canvas{image-rendering:pixelated;display:block}
 
 #cmd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:7px;margin:4px 12px 12px;height:min(34vh,260px)}
 #cmdLeft{display:grid;grid-template-rows:1fr 1fr;gap:7px;min-width:0;min-height:0}
-#cmdActions{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:7px;min-width:0;min-height:0}
+#cmdActions{display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;min-width:0;min-height:0}
 .b{font:inherit;color:var(--ink);background:linear-gradient(var(--pan),var(--pan2));border:3px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--edge);display:flex;align-items:center;gap:.5em;padding:0 .7em;cursor:pointer;text-align:left;font-size:var(--t);touch-action:manipulation;min-height:0}
 .b small{display:block;font-size:var(--s);opacity:.75}
 .b:active:not(:disabled),.b:focus-visible{background:linear-gradient(var(--hi-soft),var(--hi));border-color:var(--hi-edge);outline:none;transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
@@ -101,7 +104,8 @@ canvas{image-rendering:pixelated;display:block}
 #bL,#giveBtn{width:100%;justify-content:center;min-width:0;padding:.15em .25em;text-align:center}
 #bL{flex-direction:row;font-size:var(--t)}
 #giveBtn{flex-direction:column;gap:.15em;font-size:var(--t)}
-#giveBtn .give-icon{font-size:1.35em;line-height:1}
+#giveBtn .give-icon{display:flex;align-items:center;justify-content:center;line-height:1}
+#giveBtn .give-icon img,#giveBtn .give-icon canvas{display:block}
 #giveBtn .give-label{font-size:var(--s);white-space:nowrap}
 
 .ov{position:absolute;inset:0;background:linear-gradient(var(--bg1),var(--bg3));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;overflow:auto}
@@ -134,11 +138,11 @@ canvas{image-rendering:pixelated;display:block}
 .spec #cmd,.spec #tgt{display:none}
 /* 乱闘: 上部に相手が横並び */
 .brawl #stC,.brawl #spC{display:none}
-.brawl #stY{min-width:0;width:fit-content;max-width:46%;padding:.16em .32em;font-size:var(--s);line-height:1.25}
+.brawl #stY{min-width:0;width:var(--multi-status-width);max-width:46%;padding:.16em .32em;font-size:var(--s);line-height:1.25}
 #foes{position:absolute;left:2%;right:2%;top:calc(var(--px)*var(--foes-top,11));display:none;gap:6px;align-items:flex-start;z-index:1}
 .brawl #foes{display:flex}
 .foe{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
-.foe .status{position:static;min-width:0;width:fit-content;max-width:100%;align-self:center;padding:.12em .3em;font-size:var(--s);line-height:1.25}
+.foe .status{position:static;min-width:0;width:var(--multi-status-width);max-width:100%;align-self:center;padding:.12em .3em;font-size:var(--s);line-height:1.25}
 .foe .nm{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .foe.dead{opacity:.35;filter:grayscale(1)}
 .stand{position:relative;width:100%;height:calc(var(--px)*(8*var(--foe-k) + var(--foe-feet) + 2))}
@@ -151,12 +155,14 @@ canvas{image-rendering:pixelated;display:block}
 .teamBattle #stC,.teamBattle #spC,.teamBattle #stY,.teamBattle #spY,.teamBattle #foes{display:none!important}
 .teamBattle #teamBoard{display:flex}
 .team-side{display:flex;flex:1;min-height:0;align-items:stretch;justify-content:center;gap:7px}
-.team-fighter{display:flex;flex:1 1 0;min-width:0;max-width:50%;flex-direction:column;gap:3px}
-.team-status{position:relative!important;inset:auto!important;width:fit-content!important;min-width:0!important;max-width:100%;align-self:center;padding:.12em .28em!important;font-size:var(--s)!important;line-height:1.2!important;text-align:center;overflow:hidden}
+.team-fighter{position:relative;display:flex;flex:1 1 0;min-width:0;max-width:50%;flex-direction:column;gap:3px}
+.team-status{position:relative!important;inset:auto!important;width:var(--multi-status-width)!important;min-width:0!important;max-width:100%;align-self:center;padding:.12em .28em!important;font-size:var(--s)!important;line-height:1.2!important;text-align:center;overflow:hidden}
 .team-name{display:flex;align-items:center;justify-content:center;gap:.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .team-name span:first-child{overflow:hidden;text-overflow:ellipsis}
 .backwater-icon{display:inline-block;flex:none;vertical-align:middle}
 .backwater-icon[hidden]{display:none!important}
+.backwater-pop{position:absolute;left:50%;top:38%;z-index:5;transform:translate(-50%,-50%);white-space:nowrap;color:var(--backwater-text-color);font-size:var(--h);text-shadow:2px 2px 0 #241b36,-2px -2px 0 #241b36,2px -2px 0 #241b36,-2px 2px 0 #241b36;pointer-events:none;animation:backwater-pop 2.8s steps(2,end) forwards}
+@keyframes backwater-pop{0%{opacity:0;transform:translate(-50%,-35%) scale(.8)}12%,78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-65%) scale(1.05)}}
 .team-stats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em}
 .team-fighter.dead{opacity:.32;filter:grayscale(1)}
 .team-fighter.selecting .team-status{border-color:var(--hi-edge);box-shadow:0 0 0 2px var(--hi)}
@@ -190,7 +196,7 @@ canvas{image-rendering:pixelated;display:block}
   <div id="cmd">
     <div id="cmdLeft">
       <button class="b" id="bL" data-a="L"></button>
-      <button class="b" id="giveBtn" type="button"><span class="give-icon">🍋↗</span><span class="give-label">レモンを譲渡</span></button>
+      <button class="b" id="giveBtn" type="button"><span class="give-icon"></span><span class="give-label">レモン渡し</span></button>
     </div>
     <div id="cmdActions">
       <button class="b" data-a="P"></button>
@@ -309,7 +315,7 @@ const SPRITES={
   kame_you:{img:'/assets/img/kame_you.png'},       kame_opp:{img:'/assets/img/kame_opp.png'},
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
-  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,_missing:MISSING};
+  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,give:MISSING,_missing:MISSING};
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const n=ACTIONS[k].sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:ACTIONS[k].sp};
 function spr(name,k=1,flip=false){
@@ -374,7 +380,7 @@ function draw(){
   $('giveBtn').disabled=busy||S.you.l<1;
 }
 function say(t){$('msg').textContent=t}
-const actionLabel=a=>a==='G'?'レモン譲渡':(ACTIONS[a]?.name||'');
+const actionLabel=a=>a==='G'?'レモン渡し':(ACTIONS[a]?.name||'');
 const actionSprite=a=>a==='G'?'L':a;
 
 function buildButtons(){
@@ -384,6 +390,8 @@ function buildButtons(){
     tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
     b.append(spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
   });
+  const giveIcon=$('giveBtn').querySelector('.give-icon');
+  giveIcon.replaceChildren(spr('give',1.25));
   $('giveBtn').disabled=true;
 }
 
@@ -551,7 +559,7 @@ async function onMsg(m){
   else if(m.t==='surrendered'){
     ended=true;gid++;busy=true;stopTimer();draw();$('pause').hidden=true;
     say('降参が えらばれました');await sleep(2000);
-    showOver('しょうり！','バトルに 勝利した！');
+    showOver('勝利！','バトルに 勝利した！');
   }
   else if(m.t==='left'){leaving=true;showOver(`${names.cpu}が 退出`,`${names.cpu}が ロビーから 抜けました`)}
 }
@@ -829,7 +837,7 @@ async function bhandle(m){
   }
   else if(!B)return;
   else if(m.t==='bturn'){
-    if(!B.players[B.you].alive){say('観戦ちゅう…');return}
+    if(!B.players[B.you].alive){say('観戦中…');return}
     busy=false;bdraw();say(`${names.you}は どうする？`);startTimer();
   }
   else if(m.t==='bres')await banimate(m);
@@ -872,11 +880,12 @@ function teamBuildBoard(){
     nm.append(label,icon);
     const stats=document.createElement('div');stats.className='team-stats';
     st.append(nm,stats);
+    const popup=document.createElement('div');popup.className='backwater-pop';popup.textContent='背水の陣';popup.hidden=true;
     const stage=document.createElement('div');stage.className='team-stage';
     const fxw=document.createElement('div');fxw.className='team-fxw';
     const fx=document.createElement('div');fx.className='fx';fx.id=`tfx${i}`;
     fxw.append(fx);stage.append(fxw);
-    card.append(st,stage);
+    card.append(st,stage,popup);
     (mine?$('teamYou'):$('teamOpp')).append(card);
   });
 }
@@ -1043,11 +1052,12 @@ function teamResolveLocal(){
   acts.forEach((c,i)=>{if(c&&c.a==='L')F[i].l++});
   const dead=[];hit.forEach(i=>{F[i].hp--;if(F[i].hp<=0){F[i].alive=false;dead.push(i)}});
   dead.forEach(i=>ev.push({k:'out',to:i}));
+  const backwater=[0,1].flatMap(side=>{const before=alive0.slice(side*n,(side+1)*n).filter(Boolean).length;const after=F.slice(side*n,(side+1)*n).filter(f=>f.alive).length;return before>1&&after===1?F.map((f,i)=>Math.floor(i/n)===side&&f.alive?i:-1).filter(i=>i>=0):[]});
   const order=alive0.map((a,i)=>a?[i,Math.random()]:null).filter(Boolean)
     .sort((a,b)=>opt.showOpp?(lem0[b[0]]-lem0[a[0]]||a[1]-b[1]):a[1]-b[1]).map(x=>x[0]);
   const alive=[0,1].map(side=>F.slice(side*n,(side+1)*n).filter(f=>f.alive).length);
   const over=alive[0]===0||alive[1]===0?{win:alive.map((v,i)=>v>0?i:-1).filter(i=>i>=0),draw:alive[0]===0&&alive[1]===0}:null;
-  return{order,acts,ev,over,fighters:F};
+  return{order,acts,ev,over,fighters:F,backwater};
 }
 function teamEventText(e){
   const F=T.fighters,N=i=>F[i].name,A=k=>ACTIONS[k].name;
@@ -1058,7 +1068,7 @@ function teamEventText(e){
     case'beat':return`${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case'draw':return`${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
     case'out':return`${N(e.to)}は たおれた！`;
-    case'give':return`${N(e.by)}は ${N(e.to)}に レモンを ${e.amount}こ ゆずった！`;
+    case'give':return`${N(e.by)}は ${N(e.to)}に レモンを ${e.amount}こ わたした！`;
   }
 }
 async function teamAnimate(m){
@@ -1096,6 +1106,13 @@ async function teamAnimate(m){
   document.querySelectorAll('.team-fxw .fx').forEach(f=>{f.getAnimations().forEach(a=>a.cancel());f.className='fx';f.style.opacity='';f.replaceChildren()});
   T.fighters=m.fighters.map((f,i)=>({...T.fighters[i],...f}));
   teamDraw();
+  for(const i of (m.backwater||[])){
+    const card=$(`tcard${i}`),popup=card?.querySelector('.backwater-pop');
+    say(`${N(i)}は ピンチになって 力が みなぎった`);
+    if(popup){popup.hidden=false;void popup.offsetWidth;popup.classList.remove('backwater-pop');void popup.offsetWidth;popup.classList.add('backwater-pop');
+      await sleep(2800);popup.hidden=true;}
+    else await sleep(MSG_MS.other);
+  }
   if(m.over)return teamFinish(m.over);
   T.actions=null;
   if(T.local)teamOpenTurn();else send({t:'ready'});
@@ -1104,7 +1121,7 @@ function teamFinish(o){
   if(!T)return;
   busy=true;T.waiting=true;stopTimer();teamDraw();
   if(o.draw||!o.win.length)showOver('引き分け','ぜんいん たおれた！');
-  else if(o.win[0]===T.you)showOver('しょうり！','相手チームを たおした！');
+  else if(o.win[0]===T.you)showOver('バトルに 勝利！','相手チームを たおした！');
   else showOver('敗北…','チームの キャラクターが いなくなった…');
 }
 function teamBegin(){

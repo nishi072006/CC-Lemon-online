@@ -39,3 +39,18 @@ npm start
 - シングルのコマンド欄は左上にレモン、左下にレモン譲渡、右側に残り4コマンドを2×2で配置します。
 - ダブル／トリプル／乱闘のステータス枠は、名前・残機・レモン数に合わせて幅を詰めています。
 - オンラインのターン判定・消費レモン・譲渡・防御・勝敗判定はサーバー側で処理します。
+
+## v1.3 UI customization
+
+In `public/index.html`, edit the following CSS variables near the top of `:root`:
+
+```css
+--multi-status-width:11em; /* shared status panel width for brawl/double/triple */
+--backwater-text-color:#ffdf35; /* Backwater popup text color */
+```
+
+Increase or decrease `--multi-status-width` to tune the name/lemon/lives panels in brawl, double, and triple battles. Change `--backwater-text-color` to any CSS color value (for example `#ffffff`, `red`, or `rgb(255 220 80)`).
+
+The command panel keeps Lemon and Lemon Pass on the left, with Pistol, Barrier, Mirror, and Kamehameha restored to a vertical stack on the right. Lemon Pass uses the same black/magenta 2×2 placeholder sprite system as the other commands.
+
+When a team first drops to one surviving fighter, that fighter receives the Backwater icon, a short `背水の陣` popup above their character, and the message `（キャラ名）は ピンチになって 力が みなぎった`. The popup color is controlled by `--backwater-text-color`.

@@ -243,7 +243,7 @@ const ACTIONS={
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
 /* 結果メッセージの表示時間(ミリ秒) */
-const MSG_MS={charge:900, other:2000, cmd:1000, pick:1000}; // 乱闘: cmd=「名前: コマンド」 / pick=「(相手)が 選ばれた！」の表示時間(ms)。 // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
+const MSG_MS={charge:800, other:2000, cmd:1000, pick:1200}; // 乱闘: cmd=「名前: コマンド」 / pick=「(相手)が 選ばれた！」の表示時間(ms)。 // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
@@ -527,7 +527,7 @@ mountFloor('flY','floor_you');mountFloor('flC','floor_opp');
 addEventListener('resize',aim);aim();
 /* ===== 乱闘(3〜6人) ===== */
 let mpMode='duel',B=null,pending=null;
-const FOE_SCALE=1.6;   // 上に並ぶ相手の絵の大きさ(コマンド一覧や自分の絵には影響しません)
+const FOE_SCALE=1.3;   // 上に並ぶ相手の絵の大きさ(コマンド一覧や自分の絵には影響しません)
 document.documentElement.style.setProperty('--foe-k',FOE_SCALE);
 const fxOf=i=>i===B.you?$('fxY'):$('bfx'+i);
 const stOf=i=>i===B.you?$('stY'):$('bst'+i);
@@ -565,7 +565,7 @@ function setSpec(on){$('app').classList.toggle('spec',on);$('tgt').hidden=true;$
 /* コマンド選択 → (攻撃なら) 対象選択 */
 function bsend(a,t){
   stopTimer();pending=null;$('tgt').hidden=true;$('cmd').hidden=false;
-  busy=true;draw();say('ほかの プレイヤーを 待っています…');
+  busy=true;draw();say('ほかの プレイヤーの せんたくを 待っています…');
   send({t:'act',a,target:t});
 }
 function bpick(a){
@@ -672,7 +672,7 @@ async function bhandle(m){
   else if(m.t==='bout'){
     if(m.p===B.you)return;
     B.players[m.p].alive=false;bdraw();
-    say(`${B.players[m.p].name}は ${m.why==='left'?'退出':'こうさん'}した！`);await sleep(MSG_MS.other);
+    say(`${B.players[m.p].name}は ${m.why==='left'?'たいしゅつ':'こうさん'}した！`);await sleep(MSG_MS.other);
   }
   else if(m.t==='bover')bfinish(m);
 }
@@ -705,8 +705,8 @@ $('lbBack').onclick=leave;
 /* ポーズ・降参 */
 function openPause(){
   const sp=mode==='brawl'&&B&&!B.players[B.you].alive;
-  $('pSurrender').textContent=sp?'あきらめる':'降参する';
-  $('pConfirm').querySelector('p').textContent=sp?'ほんとうに へやを ぬけますか？':'ほんとうに 降参しますか？';
+  $('pSurrender').textContent=sp?'あきらめる':'あきらめる';
+  $('pConfirm').querySelector('p').textContent=sp?'ほんとうに へやを ぬけますか？':'ほんとうに あきらめますか？';
  $('pMenu').hidden=false;$('pConfirm').hidden=true;$('pause').hidden=false;if(mode==='solo')stopTimer()}
 function closePause(){$('pause').hidden=true;if(mode==='solo'&&!busy)startTimer()}
 function surrender(){

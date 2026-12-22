@@ -49,17 +49,28 @@ function startGame(r) {
 }
 function startTurn(r) {
   r.ch = [null, null]; clearTimeout(r.to);
-  if (r.opts.timer) r.to = setTimeout(() => { r.ch = r.ch.map(c => c || 'L'); resolveTurn(r); }, 4500);
+  if (r.opts.timer) r.to = setTimeout(() => { r.ch = r.ch.map(c => c || { a:'L' }); resolveTurn(r); }, 4500);
 }
 function resolveTurn(r) {
   clearTimeout(r.to);
-  const [a, b] = r.ch, s = r.st;
-  s[0].l -= COST[a]; s[1].l -= COST[b];
-  const o = resolve(a, b);
-  if (a === 'L') s[0].l++; if (b === 'L') s[1].l++;
+  const acts = r.ch.map(c => c || { a:'L' }), s = r.st;
+  // 先に各キャラクターの行動コストを引く。譲渡されたレモンはこのターンの行動には使えない。
+  acts.forEach((c, i) => { s[i].l -= c.a === 'G' ? c.amount : COST[c.a]; });
+  const aa = acts[0].a === 'G' ? 'L' : acts[0].a;
+  const bb = acts[1].a === 'G' ? 'L' : acts[1].a;
+  const o = resolve(aa, bb);
+  if (acts[0].a === 'L') s[0].l++;
+  if (acts[1].a === 'L') s[1].l++;
+  const gives = [];
+  acts.forEach((c, i) => {
+    if (c.a !== 'G') return;
+    const to = 1 - i;
+    s[to].l += c.amount;
+    gives.push({ from:r.names[i], to:r.names[to], amount:c.amount });
+  });
   if (o[0]) s[0].hp--; if (o[1]) s[1].hp--;
   const show = r.opts.showOpp;
-  r.players.forEach((ws, i) => send(ws, { t:'res', a:r.ch[i], b:r.ch[1-i],
+  r.players.forEach((ws, i) => send(ws, { t:'res', a:acts[i].a, b:acts[1-i].a, gives,
     you:{ l:s[i].l, hp:s[i].hp }, opp:{ l:show ? s[1-i].l : null, hp:s[1-i].hp } }));
   if (s[0].hp <= 0 || s[1].hp <= 0) { r.started = false; return; }
   startTurn(r);
@@ -118,18 +129,33 @@ function bTry(r) { if (r.phase === 'choose' && r.mem.every((m, i) => !m.alive ||
 function bResolve(r) {
   clearTimeout(r.to); r.phase = 'calc';
   const alive0 = r.mem.map(m => m.alive), lem0 = r.mem.map(m => m.l);
-  const acts = r.ch.map((c, i) => alive0[i] && c ? { a:c.a, t:c.t } : null);
+  const acts = r.ch.map((c, i) => alive0[i] && c ? { a:c.a, t:c.t, amount:c.amount||0 } : null);
   acts.forEach((c, i) => {
     if (!c) return;
-    if ('PK'.includes(c.a)) {
-      if (!(c.t >= 0 && c.t !== i && alive0[c.t])) {                 // ランダム対象
+    if (c.a === 'G') {
+      if (!(Number.isInteger(c.t) && c.t >= 0 && c.t !== i && alive0[c.t])) {
         const cand = alive0.map((a, j) => a && j !== i ? j : -1).filter(j => j >= 0);
         c.t = cand[Math.floor(Math.random() * cand.length)];
       }
-    } else c.t = -1;
-    r.mem[i].l -= COST[c.a];
+      c.amount = Math.max(1, Math.min(r.mem[i].l, Math.floor(c.amount||1)));
+      r.mem[i].l -= c.amount;
+    } else {
+      if ('PK'.includes(c.a)) {
+        if (!(c.t >= 0 && c.t !== i && alive0[c.t])) {                 // ランダム対象
+          const cand = alive0.map((a, j) => a && j !== i ? j : -1).filter(j => j >= 0);
+          c.t = cand[Math.floor(Math.random() * cand.length)];
+        }
+      } else c.t = -1;
+      r.mem[i].l -= COST[c.a];
+    }
   });
   const ev = [], hit = new Set();
+  // 贈与は各自の行動コストを引いたあとで反映し、受け取った分を同ターン中に使えないようにする。
+  acts.forEach((c, i) => {
+    if (!c || c.a !== 'G' || c.t < 0) return;
+    r.mem[c.t].l += c.amount;
+    ev.push({ k:'give', by:i, to:c.t, amount:c.amount });
+  });
   acts.forEach((c, x) => {
     if (!c || !'PK'.includes(c.a)) return;
     const y = c.t, d = acts[y];
@@ -197,10 +223,20 @@ function bMsg(ws, m) {
   } else if (r.state === 'play') {
     if (m.t === 'act') {
       const a = m.a;
-      if (!me.alive || r.phase !== 'choose' || r.ch[i] || !(a in COST) || COST[a] > me.l) return;
-      let t = Number.isInteger(m.target) ? m.target : -1;
-      if (!'PK'.includes(a) || t === i || !r.mem[t] || !r.mem[t].alive) t = -1;
-      r.ch[i] = { a, t }; bTry(r);
+      if (!me.alive || r.phase !== 'choose' || r.ch[i]) return;
+      if (a === 'G') {
+        const t = Number.isInteger(m.target) ? m.target : -1;
+        const amount = Number(m.amount);
+        if (t < 0 || t === i || !r.mem[t] || !r.mem[t].alive ||
+            !Number.isInteger(amount) || amount < 1 || amount > me.l) return;
+        r.ch[i] = { a:'G', t, amount };
+      } else {
+        if (!(a in COST) || COST[a] > me.l) return;
+        let t = Number.isInteger(m.target) ? m.target : -1;
+        if (!'PK'.includes(a) || t === i || !r.mem[t] || !r.mem[t].alive) t = -1;
+        r.ch[i] = { a, t };
+      }
+      bTry(r);
     } else if (m.t === 'ready' && r.wait) {
       r.wait.delete(me); if (r.phase === 'wait' && !r.wait.size) bNext(r);
     } else if (m.t === 'surrender' && me.alive) bOut(r, me, 'surrender');
@@ -217,6 +253,7 @@ function teamSideAlive(r, side) {
   return r.fighters.slice(start, start + r.teamSize).filter(x => x.alive).length;
 }
 function teamCost(r, side, a) {
+  if (a === 'G') return 0;
   const cost = COST[a];
   if (!cost || teamSideAlive(r, side) !== 1) return cost;
   return Math.max(1, Math.floor(cost / 2));
@@ -267,32 +304,57 @@ function teamTry(r) {
 function teamResolve(r) {
   clearTimeout(r.to); r.phase = 'calc';
   const n = r.teamSize, alive0 = r.fighters.map(f => f.alive), lem0 = r.fighters.map(f => f.l);
-  const acts = r.ch.map((c, i) => alive0[i] && c ? { a:c.a, t:c.t } : null);
+  const acts = r.ch.map((c, i) => alive0[i] && c ? { a:c.a, t:c.t, amount:c.amount||0 } : null);
   acts.forEach((c, i) => {
     if (!c) return;
+    const side = Math.floor(i / n), start = side * n;
     if ('PK'.includes(c.a)) {
-      const mySide = Math.floor(i / n);
       const valid = Number.isInteger(c.t) && c.t >= 0 && c.t < acts.length &&
-        Math.floor(c.t / n) !== mySide && alive0[c.t];
+        Math.floor(c.t / n) !== side && alive0[c.t];
       if (!valid) {
-        const start = (1 - mySide) * n;
-        const cand = Array.from({length:n}, (_, j) => start + j).filter(j => alive0[j]);
+        const enemyStart = (1 - side) * n;
+        const cand = Array.from({length:n}, (_, j) => enemyStart + j).filter(j => alive0[j]);
         c.t = cand[Math.floor(Math.random() * cand.length)];
       }
-    } else c.t = -1;
-    r.fighters[i].l -= teamCost(r, Math.floor(i / n), c.a);
+      r.fighters[i].l -= teamCost(r, side, c.a);
+    } else if (c.a === 'B' || c.a === 'M') {
+      if (!(Number.isInteger(c.t) && c.t >= start && c.t < start + n && alive0[c.t])) c.t = i;
+      r.fighters[i].l -= teamCost(r, side, c.a);
+    } else if (c.a === 'G') {
+      const valid = Number.isInteger(c.t) && c.t >= 0 && c.t < acts.length && c.t !== i && alive0[c.t];
+      if (!valid) {
+        const cand = alive0.map((v, j) => v && j !== i ? j : -1).filter(j => j >= 0);
+        c.t = cand[Math.floor(Math.random() * cand.length)];
+      }
+      c.amount = Math.max(1, Math.min(r.fighters[i].l, Math.floor(c.amount||1)));
+      r.fighters[i].l -= c.amount;
+    } else {
+      c.t = -1;
+      r.fighters[i].l -= teamCost(r, side, c.a);
+    }
   });
   const ev = [], hit = new Set();
+  // Transfers are credited after all chosen command costs have been deducted.
+  acts.forEach((c, i) => {
+    if (!c || c.a !== 'G' || c.t < 0) return;
+    r.fighters[c.t].l += c.amount;
+    ev.push({ k:'give', by:i, to:c.t, amount:c.amount });
+  });
   acts.forEach((c, x) => {
     if (!c || !'PK'.includes(c.a)) return;
     const y = c.t, d = acts[y];
     if (!d) return;
-    if (d.a === 'B') {
-      if (c.a === 'P') ev.push({ k:'block', by:x, to:y });
-      else { ev.push({ k:'hit', by:x, to:y, a:c.a, v:y }); hit.add(y); }
-    } else if (d.a === 'M') {
-      ev.push({ k:'reflect', by:x, to:y, a:c.a, v:x }); hit.add(x);
-    } else if ('PK'.includes(d.a) && d.t === x) {
+    const guards = acts.map((g, i) => g && (g.a === 'B' || g.a === 'M') && g.t === y ? { a:g.a, by:i } : null).filter(Boolean);
+    const mirror = guards.find(g => g.a === 'M');
+    const barrier = guards.find(g => g.a === 'B');
+    if (mirror) {
+      ev.push({ k:'reflect', by:x, to:y, a:c.a, v:x, guard:mirror.by }); hit.add(x); return;
+    }
+    if (barrier) {
+      if (c.a === 'P') { ev.push({ k:'block', by:x, to:y, v:y, guard:barrier.by }); return; }
+      ev.push({ k:'hit', by:x, to:y, a:c.a, v:y }); hit.add(y); return;
+    }
+    if ('PK'.includes(d.a) && d.t === x) {
       if (d.a === c.a) { if (x < y) ev.push({ k:'draw', by:x, to:y, a:c.a }); }
       else if (c.a === 'K') { ev.push({ k:'beat', by:x, to:y, v:y }); hit.add(y); }
     } else { ev.push({ k:'hit', by:x, to:y, a:c.a, v:y }); hit.add(y); }
@@ -331,12 +393,23 @@ function teamMsg(ws, m) {
     for (const a of m.actions) {
       const i = a && a.i;
       if (!Number.isInteger(i) || !expected.includes(i) || staged.some(x => x.i === i) ||
-          !(a.a in COST) || COST[a.a] > r.fighters[i].l && teamCost(r, side, a.a) > r.fighters[i].l) return;
+          !(a.a === 'G' || a.a in COST)) return;
       let t = Number.isInteger(a.t) ? a.t : -1;
-      if ('PK'.includes(a.a)) {
-        if (t < 0 || t >= r.fighters.length || Math.floor(t / n) === side || !r.fighters[t].alive) t = -1;
-      } else t = -1;
-      staged.push({ i, c:{ a:a.a, t } });
+      let amount = 0;
+      if (a.a === 'G') {
+        amount = Number(a.amount);
+        if (!Number.isInteger(amount) || amount < 1 || amount > r.fighters[i].l ||
+            t < 0 || t >= r.fighters.length || t === i || !r.fighters[t].alive) return;
+      } else {
+        const cost = teamCost(r, side, a.a);
+        if (cost > r.fighters[i].l) return;
+        if ('PK'.includes(a.a)) {
+          if (t < 0 || t >= r.fighters.length || Math.floor(t / n) === side || !r.fighters[t].alive) t = -1;
+        } else if (a.a === 'B' || a.a === 'M') {
+          if (t < side * n || t >= (side + 1) * n || !r.fighters[t].alive) t = i;
+        } else t = -1;
+      }
+      staged.push({ i, c:{ a:a.a, t, amount } });
     }
     staged.forEach(x => { r.ch[x.i] = x.c; });
     r.submitted[side] = true; teamTry(r);
@@ -389,9 +462,16 @@ wss.on('connection', ws => {
       let n = cleanName(m.name); if (n === r.names[0]) n += '2'; r.names.push(n);
       startGame(r);
     } else if (m.t === 'act' && ws.room && ws.room.started) {
-      const r = ws.room, a = m.a;
-      if (!(a in COST) || r.ch[ws.idx] || COST[a] > r.st[ws.idx].l) return;
-      r.ch[ws.idx] = a;
+      const r = ws.room, a = m.a, i = ws.idx;
+      if (r.ch[i]) return;
+      if (a === 'G') {
+        const target = Number(m.target), amount = Number(m.amount);
+        if (target !== 1 - i || !Number.isInteger(amount) || amount < 1 || amount > r.st[i].l) return;
+        r.ch[i] = { a:'G', amount };
+      } else {
+        if (!(a in COST) || COST[a] > r.st[i].l) return;
+        r.ch[i] = { a };
+      }
       if (r.ch[0] && r.ch[1]) resolveTurn(r);
     } else if (m.t === 'surrender' && ws.room && ws.room.started) {
       const r = ws.room; r.started = false; clearTimeout(r.to);

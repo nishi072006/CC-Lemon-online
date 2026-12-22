@@ -125,15 +125,16 @@ canvas{image-rendering:pixelated;display:block}
 .spec #cmd,.spec #tgt{display:none}
 /* 乱闘: 上部に相手が横並び */
 .brawl #stC,.brawl #spC{display:none}
-#foes{position:absolute;left:2%;right:2%;top:calc(var(--px)*11);display:none;gap:6px;align-items:flex-start;z-index:1}
+#foes{position:absolute;left:2%;right:2%;top:calc(var(--px)*var(--foes-top,11));display:none;gap:6px;align-items:flex-start;z-index:1}
 .brawl #foes{display:flex}
 .foe{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
 .foe .status{position:static;min-width:0;width:100%;padding:.2em .4em;font-size:var(--s);line-height:1.4}
 .foe .nm{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .foe.dead{opacity:.35;filter:grayscale(1)}
-.stand{position:relative;width:100%;height:calc(var(--px)*(8*var(--foe-k) + 3))}
-.stand .fl{position:absolute;left:6%;right:6%;bottom:0}
-.stand .fxw{bottom:calc(var(--px)*1.5);transform:none}
+.stand{position:relative;width:100%;height:calc(var(--px)*(8*var(--foe-k) + var(--foe-feet) + 2))}
+/* 床は「足元の線」を縦の中心にして、幅は固定(カードの幅=人数に左右されない) */
+.stand .fl{position:absolute;left:50%;width:calc(var(--px)*var(--foe-fw));bottom:calc(var(--px)*(var(--foe-feet) + var(--foe-fy)));transform:translate(-50%,50%)}
+.stand .fxw{bottom:calc(var(--px)*(var(--foe-feet) + var(--foe-sy)));transform:none}
 .lb{list-style:none;margin:0;padding:0;width:min(80%,18em);display:flex;flex-direction:column;gap:6px}
 .lb li{padding:.3em .8em;text-align:left;font-size:var(--t)}
 </style>
@@ -527,8 +528,21 @@ mountFloor('flY','floor_you');mountFloor('flC','floor_opp');
 addEventListener('resize',aim);aim();
 /* ===== 乱闘(3〜6人) ===== */
 let mpMode='duel',B=null,pending=null;
-const FOE_SCALE=1.3;   // 上に並ぶ相手の絵の大きさ(コマンド一覧や自分の絵には影響しません)
-document.documentElement.style.setProperty('--foe-k',FOE_SCALE);
+/* 乱闘で上に並ぶ相手の見た目。人数(自分を含む)ごとに調整できます。単位は「--px」(約4〜6px)
+   k=絵の大きさ / fw=床の幅 / feet=足元の高さ(床の中心) / sy=絵だけ上下(+で上) / fy=床だけ上下(+で上) / top=相手の列全体の高さ */
+const FOE_LAYOUT={
+  3:{k:1.3,fw:16,feet:3,sy:0,fy:0,top:11},
+  4:{k:1.3,fw:15,feet:3,sy:0,fy:0,top:11},
+  5:{k:1.3,fw:14,feet:3,sy:0,fy:0,top:11},
+  6:{k:1.3,fw:14,feet:3,sy:0,fy:0,top:11}
+};
+const foeL=n=>FOE_LAYOUT[n]||FOE_LAYOUT[6];
+function applyFoeLayout(n){
+  const L=foeL(n),st=document.documentElement.style;
+  st.setProperty('--foe-k',L.k);st.setProperty('--foe-fw',L.fw);st.setProperty('--foe-feet',L.feet);
+  st.setProperty('--foe-sy',L.sy);st.setProperty('--foe-fy',L.fy);st.setProperty('--foes-top',L.top);
+}
+applyFoeLayout(6);
 const fxOf=i=>i===B.you?$('fxY'):$('bfx'+i);
 const stOf=i=>i===B.you?$('stY'):$('bst'+i);
 function floorNode(key){
@@ -604,7 +618,7 @@ async function banimate(m){
   for(const i of m.order){
     const {a,t}=m.acts[i],f=fxOf(i),me=i===B.you;
     f.className='fx';
-    f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?SIZE[a]*BATTLE_SCALE*SIDE_SCALE.y:FOE_SCALE,!me&&FLIP_OPP));
+    f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?SIZE[a]*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${ACTIONS[a].name}`);await sleep(MSG_MS.cmd);
     if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
@@ -659,7 +673,7 @@ async function bhandle(m){
     if(!opt.showOpp)B.players.forEach((p,i)=>{if(i!==B.you)p.l=null});
     names.you=B.players[B.you].name;
     $('arena').classList.add('brawl');setSpec(false);$('nmY').textContent=names.you;
-    buildFoes();show('');busy=true;bdraw();
+    applyFoeLayout(B.players.length);buildFoes();show('');busy=true;bdraw();
     say('乱闘が はじまった！');await sleep(1500);
     send({t:'ready'});
   }

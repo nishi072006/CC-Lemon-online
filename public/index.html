@@ -197,10 +197,10 @@ canvas{image-rendering:pixelated;display:block}
     <button class="b" id="mpBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="opts" hidden>
-    <h1 class="t" id="optT">ゲームせってい</h1>
+    <h1 class="t" id="optT">ゲーム設定</h1>
     <p>残機</p><div class="sel" id="oLife"></div>
-    <p>相手のレモン数 ひょうじ</p><div class="sel" id="oShow"></div>
-    <p>コマンド せいげん時間（ベータ版）</p><div class="sel" id="oTime"></div>
+    <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
+    <p>コマンド 制限時間（ベータ版）</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
     <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
   </div>
@@ -216,11 +216,11 @@ canvas{image-rendering:pixelated;display:block}
     <h1 class="t">ポーズ</h1>
     <div class="pcol" id="pMenu">
       <button class="b big" id="pResume">もどる</button>
-      <button class="b big" id="pSurrender">あきらめる</button>
+      <button class="b big" id="pSurrender">降参する</button>
       <!-- 今後の機能のボタンはここに追加 -->
     </div>
     <div class="pcol" id="pConfirm" hidden>
-      <p>本当に あきらめますか？</p>
+      <p>本当に 降参しますか？</p>
       <button class="b big" id="pYes">はい</button>
       <button class="b big" id="pNo">いいえ</button>
     </div>
@@ -301,7 +301,7 @@ function resolve(a,b){
 }
 function describe(a,b,o){
   const N=k=>ACTIONS[k].name;
-  if(a===b&&'PK'.includes(a))return `おたがい ${N(a)}！ ひきわけ！`;
+  if(a===b&&'PK'.includes(a))return `おたがい ${N(a)}！ 引き分け！`;
   if(o.you&&o.cpu)return 'あいうち！';
   if(a==='L'&&b==='L')return 'レモンを チャージした！';
   const pair=(x,y)=>{
@@ -442,7 +442,7 @@ async function pick(a){
   if(mode==='brawl')return bpick(a);
   if(busy)return;busy=true;stopTimer();draw();
   S.you.l-=ACTIONS[a].cost;draw();
-  if(mode==='online'){say(`${names.cpu}の せんたくを 待っています…`);return send({t:'act',a})}
+  if(mode==='online'){say(`${names.cpu}の 選択を 待っています…`);return send({t:'act',a})}
   const b=cpuPick();S.cpu.l-=ACTIONS[b].cost;
   const o=await animate(a,b,'CPU');
   if(a==='L')S.you.l++; if(b==='L')S.cpu.l++;
@@ -482,7 +482,7 @@ async function onMsg(m){
   }
   else if(m.t==='surrendered'){
     ended=true;gid++;busy=true;stopTimer();draw();$('pause').hidden=true;
-    say('こうさんが えらばれました');await sleep(2000);
+    say('降参が えらばれました');await sleep(2000);
     showOver('しょうり！','バトルに 勝利した！');
   }
   else if(m.t==='left'){leaving=true;showOver(`${names.cpu}が 退出`,`${names.cpu}が ロビーから 抜けました`)}
@@ -502,7 +502,7 @@ function makeSel(id,items,key){
   });
 }
 makeSel('oLife',[['♥×1',1],['♥×2',2],['♥×3',3]],'lives');
-makeSel('oShow',[['ひょうじ',true],['かくす',false]],'showOpp');
+makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
 makeSel('oTime',[['なし',false],['あり',true]],'timer');
 
 $('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('optT').textContent='ソロ せってい';$('start').textContent='スタート';show('opts')};
@@ -579,7 +579,7 @@ function setSpec(on){$('app').classList.toggle('spec',on);$('tgt').hidden=true;$
 /* コマンド選択 → (攻撃なら) 対象選択 */
 function bsend(a,t){
   stopTimer();pending=null;$('tgt').hidden=true;$('cmd').hidden=false;
-  busy=true;draw();say('ほかの プレイヤーの せんたくを 待っています…');
+  busy=true;draw();say('ほかの プレイヤーの 選択を 待っています…');
   send({t:'act',a,target:t});
 }
 function bpick(a){
@@ -607,7 +607,7 @@ function evText(e){
     case 'block':return `${N(e.to)}の バリアーが ${N(e.by)}の ピストルを ふせいだ！`;
     case 'reflect':return `${N(e.to)}の ミラーが ${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case 'beat':return `${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
-    case 'draw':return `${N(e.by)}と ${N(e.to)}の ${A(e.a)}は ひきわけ！`;
+    case 'draw':return `${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
     case 'out':return `${N(e.to)}は だつらく！`;
   }
 }
@@ -650,17 +650,17 @@ async function banimate(m){
   bdraw();
   if(m.over)return bfinish(m.over);
   if(!P[B.you].alive){
-    if(wasAlive){setSpec(true);say('たおれてしまった… かんせんモードに なります')}
-    else say('かんせんちゅう…');
+    if(wasAlive){setSpec(true);say('たおれてしまった… 観戦モードに なります')}
+    else say('観戦ちゅう…');
     await sleep(MSG_MS.other);
   }
   send({t:'ready'});
 }
 function bfinish(o){
   const P=B.players;busy=true;stopTimer();
-  if(o.draw||!o.win.length)showOver('ひきわけ','ぜんいん たおれた！');
-  else if(o.win[0]===B.you)showOver('ゆうしょう！','さいごの 1人に なった！');
-  else showOver(`${P[o.win[0]].name}の ゆうしょう！`,'しあい しゅうりょう');
+  if(o.draw||!o.win.length)showOver('引き分け','ぜんいん たおれた！');
+  else if(o.win[0]===B.you)showOver('優勝！','さいごの 1人に なった！');
+  else showOver(`${P[o.win[0]].name}の 優勝！`,'しあい しゅうりょう');
 }
 
 /* サーバーからの乱闘メッセージは順番に処理する */
@@ -679,22 +679,22 @@ async function bhandle(m){
   }
   else if(!B)return;
   else if(m.t==='bturn'){
-    if(!B.players[B.you].alive){say('かんせんちゅう…');return}
+    if(!B.players[B.you].alive){say('観戦ちゅう…');return}
     busy=false;bdraw();say(`${names.you}は どうする？`);startTimer();
   }
   else if(m.t==='bres')await banimate(m);
   else if(m.t==='bout'){
     if(m.p===B.you)return;
     B.players[m.p].alive=false;bdraw();
-    say(`${B.players[m.p].name}は ${m.why==='left'?'たいしゅつ':'こうさん'}した！`);await sleep(MSG_MS.other);
+    say(`${B.players[m.p].name}は ${m.why==='left'?'退出':'降参'}した！`);await sleep(MSG_MS.other);
   }
   else if(m.t==='bover')bfinish(m);
 }
 function bsurrender(){
   $('pause').hidden=true;
-  if(!B.players[B.you].alive){leave();return}   // 観戦者の「あきらめる」=退室
+  if(!B.players[B.you].alive){leave();return}   // 観戦者の「降参する」=退室
   send({t:'surrender'});B.players[B.you].alive=false;setSpec(true);stopTimer();busy=true;bdraw();
-  say('こうさんした… かんせんモードに なります');
+  say('降参した… 観戦モードに なります');
 }
 
 /* ロビー */
@@ -719,15 +719,15 @@ $('lbBack').onclick=leave;
 /* ポーズ・降参 */
 function openPause(){
   const sp=mode==='brawl'&&B&&!B.players[B.you].alive;
-  $('pSurrender').textContent=sp?'あきらめる':'あきらめる';
-  $('pConfirm').querySelector('p').textContent=sp?'ほんとうに へやを ぬけますか？':'ほんとうに あきらめますか？';
+  $('pSurrender').textContent=sp?'降参する':'降参する';
+  $('pConfirm').querySelector('p').textContent=sp?'ほんとうに 部屋を 抜けますか？':'ほんとうに 降参しますか？';
  $('pMenu').hidden=false;$('pConfirm').hidden=true;$('pause').hidden=false;if(mode==='solo')stopTimer()}
 function closePause(){$('pause').hidden=true;if(mode==='solo'&&!busy)startTimer()}
 function surrender(){
   if(mode==='brawl')return bsurrender();
   $('pause').hidden=true;ended=true;
   if(mode==='online')send({t:'surrender'});
-  showOver('こうさんした','バトルに 敗北した...');
+  showOver('降参した','バトルに 敗北した...');
 }
 $('pauseBtn').onclick=openPause;$('pResume').onclick=closePause;
 $('pSurrender').onclick=()=>{$('pMenu').hidden=true;$('pConfirm').hidden=false};

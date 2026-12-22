@@ -65,10 +65,158 @@ function resolveTurn(r) {
   startTurn(r);
 }
 
+/* ---- 乱闘(3〜6人): 判定はすべてサーバー側 ---- */
+const BMAX = 6, BMIN = 3;
+const humans = r => r.mem.filter(m => m.ws);
+const uniq = (r, n) => { let x = n, k = 2; while (r.mem.some(m => m.name === x)) x = n.slice(0, 7) + (k++); return x; };
+function bLobby(r) {
+  const host = r.mem.findIndex(x => x.host);
+  r.mem.forEach((m, i) => send(m.ws, { t:'lobby', code:r.code, opts:r.opts, you:i, host,
+    members:r.mem.map(x => ({ name:x.name, cpu:x.cpu })) }));
+}
+function bCreate(ws, m) {
+  const o = m.opts || {}, code = newCode();
+  const me = { ws, name:cleanName(m.name), cpu:false, host:true };
+  const r = { code, mode:'brawl', state:'lobby', phase:'', mem:[me], wait:null,
+    opts:{ lives:clampLives(o.lives), showOpp:!!o.showOpp, timer:!!o.timer } };
+  rooms.set(code, r); ws.room = r; ws.m = me; bLobby(r);
+}
+function bJoin(ws, r, m) {
+  if (r.state !== 'lobby') return send(ws, { t:'err', msg:'そのロビーは しあいちゅうです' });
+  if (r.mem.length >= BMAX) return send(ws, { t:'err', msg:'そのロビーは まんいんです' });
+  const me = { ws, name:uniq(r, cleanName(m.name)), cpu:false, host:false };
+  r.mem.push(me); ws.room = r; ws.m = me; bLobby(r);
+}
+function bStart(r) {
+  r.state = 'play';
+  r.mem.forEach(m => { m.l = 0; m.hp = r.opts.lives; m.alive = true; m.gone = false; });
+  const players = r.mem.map(x => ({ name:x.name, cpu:x.cpu }));
+  r.mem.forEach((m, i) => send(m.ws, { t:'bstart', opts:r.opts, you:i, players }));
+  bWait(r);
+}
+function bWait(r) {            // 全員の演出が終わる(ready)まで次のターンを始めない
+  r.phase = 'wait'; r.wait = new Set(humans(r));
+  clearTimeout(r.wt); r.wt = setTimeout(() => bNext(r), 30000);
+}
+function bNext(r) { clearTimeout(r.wt); r.wait = null; if (r.state === 'play') bTurn(r); }
+function cpuAct(r, i) {
+  const me = r.mem[i], ok = Object.keys(COST).filter(k => COST[k] <= me.l);
+  const w = { L: me.l < 2 ? 4 : 2, P: 2.5, B: 2, M: 2, K: 4 };
+  const pool = ok.flatMap(k => Array(Math.round(w[k] * 2)).fill(k));
+  return { a:pool[Math.floor(Math.random() * pool.length)], t:-1 };
+}
+function bTurn(r) {
+  r.phase = 'choose'; r.ch = r.mem.map(() => null); clearTimeout(r.to);
+  r.mem.forEach(m => send(m.ws, { t:'bturn' }));
+  r.mem.forEach((m, i) => { if (m.alive && m.cpu) r.ch[i] = cpuAct(r, i); });
+  if (r.opts.timer) r.to = setTimeout(() => {
+    r.mem.forEach((m, i) => { if (m.alive && !r.ch[i]) r.ch[i] = { a:'L', t:-1 }; }); bResolve(r);
+  }, 4500);
+  bTry(r);
+}
+function bTry(r) { if (r.phase === 'choose' && r.mem.every((m, i) => !m.alive || r.ch[i])) bResolve(r); }
+function bResolve(r) {
+  clearTimeout(r.to); r.phase = 'calc';
+  const alive0 = r.mem.map(m => m.alive), lem0 = r.mem.map(m => m.l);
+  const acts = r.ch.map((c, i) => alive0[i] && c ? { a:c.a, t:c.t } : null);
+  acts.forEach((c, i) => {
+    if (!c) return;
+    if ('PK'.includes(c.a)) {
+      if (!(c.t >= 0 && c.t !== i && alive0[c.t])) {                 // ランダム対象
+        const cand = alive0.map((a, j) => a && j !== i ? j : -1).filter(j => j >= 0);
+        c.t = cand[Math.floor(Math.random() * cand.length)];
+      }
+    } else c.t = -1;
+    r.mem[i].l -= COST[c.a];
+  });
+  const ev = [], hit = new Set();
+  acts.forEach((c, x) => {
+    if (!c || !'PK'.includes(c.a)) return;
+    const y = c.t, d = acts[y];
+    if (d.a === 'B') {
+      if (c.a === 'P') ev.push({ k:'block', by:x, to:y });
+      else { ev.push({ k:'hit', by:x, to:y, a:c.a, v:y }); hit.add(y); }
+    } else if (d.a === 'M') { ev.push({ k:'reflect', by:x, to:y, a:c.a, v:x }); hit.add(x); }
+    else if ('PK'.includes(d.a) && d.t === x) {                      // 撃ち合い
+      if (d.a === c.a) { if (x < y) ev.push({ k:'draw', by:x, to:y, a:c.a }); }
+      else if (c.a === 'K') { ev.push({ k:'beat', by:x, to:y, v:y }); hit.add(y); }
+    } else { ev.push({ k:'hit', by:x, to:y, a:c.a, v:y }); hit.add(y); }
+  });
+  acts.forEach((c, i) => { if (c && c.a === 'L') r.mem[i].l++; });
+  const dead = [];
+  hit.forEach(i => { const m = r.mem[i]; m.hp--; if (m.hp <= 0) { m.alive = false; dead.push(i); } });
+  dead.forEach(i => ev.push({ k:'out', to:i }));
+  const order = alive0.map((a, i) => a ? [i, Math.random()] : null).filter(Boolean)
+    .sort((p, q) => r.opts.showOpp ? (lem0[q[0]] - lem0[p[0]] || p[1] - q[1]) : p[1] - q[1]).map(p => p[0]);
+  const live = r.mem.map((m, i) => m.alive ? i : -1).filter(i => i >= 0);
+  const over = live.length <= 1 ? { win:live, draw:live.length === 0 } : null;
+  r.mem.forEach((m, me) => send(m.ws, { t:'bres', order, acts, ev, over,
+    players:r.mem.map((x, i) => ({ l:(r.opts.showOpp || i === me) ? x.l : null, hp:x.hp, alive:x.alive })) }));
+  if (over) { r.state = 'over'; return; }
+  bWait(r);
+}
+function bOut(r, me, why) {
+  me.alive = false;
+  const p = r.mem.indexOf(me);
+  r.mem.forEach(m => send(m.ws, { t:'bout', p, why }));
+  const live = r.mem.map((m, i) => m.alive ? i : -1).filter(i => i >= 0);
+  if (live.length <= 1) {
+    r.state = 'over'; clearTimeout(r.to); clearTimeout(r.wt);
+    r.mem.forEach(m => send(m.ws, { t:'bover', win:live, draw:live.length === 0 }));
+  } else bTry(r);
+}
+function bClose(ws) {
+  const r = ws.room, me = ws.m; if (!r || !me) return;
+  ws.room = null; ws.m = null; me.ws = null;
+  if (r.state === 'play') {
+    me.gone = true;
+    if (me.alive) bOut(r, me, 'left');
+    if (r.wait) { r.wait.delete(me); if (r.phase === 'wait' && !r.wait.size && r.state === 'play') bNext(r); }
+  } else {
+    r.mem.splice(r.mem.indexOf(me), 1);
+    if (me.host) { const h = r.mem.find(x => !x.cpu); if (h) h.host = true; }
+  }
+  if (!humans(r).length) { clearTimeout(r.to); clearTimeout(r.wt); rooms.delete(r.code); return; }
+  if (r.state === 'lobby') bLobby(r);
+}
+function bMsg(ws, m) {
+  const r = ws.room, me = ws.m, i = r.mem.indexOf(me);
+  if (m.t === 'leave') return bClose(ws);
+  if (r.state === 'lobby' && me.host) {
+    if (m.t === 'addcpu' && r.mem.length < BMAX) {
+      let k = 1; while (r.mem.some(x => x.name === 'CPU' + k)) k++;
+      r.mem.push({ ws:null, name:'CPU' + k, cpu:true, host:false }); bLobby(r);
+    } else if (m.t === 'delcpu') {
+      const j = r.mem.map(x => x.cpu).lastIndexOf(true);
+      if (j >= 0) { r.mem.splice(j, 1); bLobby(r); }
+    } else if (m.t === 'start' && r.mem.length >= BMIN) bStart(r);
+  } else if (r.state === 'over' && m.t === 'lobby') {
+    r.mem = r.mem.filter(x => !x.gone);
+    if (!r.mem.some(x => x.host)) { const h = r.mem.find(x => !x.cpu); if (h) h.host = true; }
+    r.state = 'lobby'; bLobby(r);
+  } else if (r.state === 'play') {
+    if (m.t === 'act') {
+      const a = m.a;
+      if (!me.alive || r.phase !== 'choose' || r.ch[i] || !(a in COST) || COST[a] > me.l) return;
+      let t = Number.isInteger(m.target) ? m.target : -1;
+      if (!'PK'.includes(a) || t === i || !r.mem[t] || !r.mem[t].alive) t = -1;
+      r.ch[i] = { a, t }; bTry(r);
+    } else if (m.t === 'ready' && r.wait) {
+      r.wait.delete(me); if (r.phase === 'wait' && !r.wait.size) bNext(r);
+    } else if (m.t === 'surrender' && me.alive) bOut(r, me, 'surrender');
+  }
+}
+
 const wss = new WebSocketServer({ server });
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.t === 'create' && !ws.room && m.mode === 'brawl') return bCreate(ws, m);
+    if (ws.room && ws.room.mode === 'brawl') return bMsg(ws, m);
+    if (m.t === 'join' && !ws.room) {
+      const rr = rooms.get(String(m.code || '').toUpperCase());
+      if (rr && rr.mode === 'brawl') return bJoin(ws, rr, m);
+    }
     if (m.t === 'create' && !ws.room) {
       const o = m.opts || {};
       const code = newCode();
@@ -97,6 +245,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => {
     const r = ws.room; if (!r) return;
+    if (r.mode === 'brawl') return bClose(ws);
     clearTimeout(r.to); rooms.delete(r.code);
     r.players.forEach(p => { if (p !== ws) send(p, { t:'left' }); });
   });

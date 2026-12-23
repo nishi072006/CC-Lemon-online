@@ -773,9 +773,9 @@ function openTransfer(){
     backMessage=`${names.you}は どうする？`;
   }
   if(max<1){say('レモンが たりない！');return}
-  if(!targets.length){say('ゆずせる あいてが いない！');return}
+  if(!targets.length){say('渡す あいてが いない！');return}
   pending='G';if(T&&(mode==='team'||mode==='teamSolo'))T.pending='G';
-  showChoicePanel('レモンを ゆずす あいてを えらぼう！',targets.map(target=>({
+  showChoicePanel('レモンを 渡す あいてを えらぼう！',targets.map(target=>({
     label:target.name,onSelect:()=>showTransferAmount(actorName,target,max,amount=>commitTransfer(target.id,amount),()=>openTransfer())
   })),()=>{
     pending=null;if(T)T.pending=null;$('tgt').hidden=true;$('cmd').hidden=false;say(backMessage);
@@ -872,7 +872,7 @@ async function banimate(m){
   if(m.over)return bfinish(m.over);
   if(!P[B.you].alive){
     if(wasAlive){setSpec(true);say('たおれてしまった… 観戦モードに なります')}
-    else say('観戦ちゅう…');
+    else say('観戦中…');
     await sleep(MSG_MS.other);
   }
   send({t:'ready'});

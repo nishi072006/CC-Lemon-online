@@ -40,10 +40,40 @@ const newCode = () => { let c; do { c = Array.from({length:4}, () => CH[Math.flo
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const cleanName = x => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 8) || 'プレイヤー';
 const clampLives = n => Math.min(3, Math.max(1, parseInt(n) || 1));
+const safeOpts = o => ({ lives:clampLives(o && o.lives), showOpp:!!(o && o.showOpp), timer:!!(o && o.timer) });
+function openRoomRules(r) {
+  r.state = 'rules'; r.started = false; r.phase = 'rules';
+  r.players.forEach((ws, i) => send(ws, { t:'rules', game:r.mode, opts:r.opts,
+    teamSize:r.mode === 'team' ? r.teamSize : 1, you:i, host:0, hostName:r.names[0] }));
+}
+function requestRoomRematch(r, side, changeRules) {
+  if (r.state !== 'over' || !Number.isInteger(side) || side < 0 || side > 1) return;
+  if (!Array.isArray(r.rematchChoice)) r.rematchChoice = [null, null];
+  if (r.rematchChoice[side] !== null) return;
+  r.rematchChoice[side] = !!changeRules;
+  const text = `${r.names[side]}が 再戦を 選びました。相手の 選択を 待っています…`;
+  r.players.forEach(ws => send(ws, { t:'againwait', message:text }));
+  if (r.rematchChoice.every(x => x !== null)) {
+    if (r.rematchChoice.some(Boolean)) openRoomRules(r);
+    else if (r.mode === 'team') teamStart(r);
+    else startGame(r);
+  }
+}
+function applyRoomRules(r, side, m) {
+  if (r.state !== 'rules' || side !== 0) return;
+  r.opts = safeOpts(m.opts);
+  const requested = Number(m.teamSize);
+  const size = [1, 2, 3].includes(requested) ? requested : (r.mode === 'team' ? r.teamSize : 1);
+  r.teamSize = size;
+  r.rematchChoice = [null, null];
+  if (size > 1) { r.mode = 'team'; teamStart(r); }
+  else { r.mode = 'duel'; startGame(r); }
+}
 
 function startGame(r) {
+  r.state = 'play'; r.phase = 'choose';
   r.st = [0, 1].map(() => ({ l: 0, hp: r.opts.lives }));
-  r.again = [false, false]; r.started = true;
+  r.again = [false, false]; r.rematchChoice = [null, null]; r.started = true;
   r.players.forEach((ws, i) => send(ws, { t:'start', opts:r.opts, you:i, names:r.names }));
   startTurn(r);
 }
@@ -72,7 +102,7 @@ function resolveTurn(r) {
   const show = r.opts.showOpp;
   r.players.forEach((ws, i) => send(ws, { t:'res', a:acts[i].a, b:acts[1-i].a, gives,
     you:{ l:s[i].l, hp:s[i].hp }, opp:{ l:show ? s[1-i].l : null, hp:s[1-i].hp } }));
-  if (s[0].hp <= 0 || s[1].hp <= 0) { r.started = false; return; }
+  if (s[0].hp <= 0 || s[1].hp <= 0) { r.started = false; r.state = 'over'; r.phase = 'over'; return; }
   startTurn(r);
 }
 
@@ -99,11 +129,25 @@ function bJoin(ws, r, m) {
   r.mem.push(me); ws.room = r; ws.m = me; bLobby(r);
 }
 function bStart(r) {
-  r.state = 'play';
-  r.mem.forEach(m => { m.l = 0; m.hp = r.opts.lives; m.alive = true; m.gone = false; });
+  r.state = 'play'; r.phase = 'wait';
+  r.mem.forEach(m => { m.l = 0; m.hp = r.opts.lives; m.alive = true; m.gone = false; m.rematchChoice = null; });
   const players = r.mem.map(x => ({ name:x.name, cpu:x.cpu }));
   r.mem.forEach((m, i) => send(m.ws, { t:'bstart', opts:r.opts, you:i, players }));
   bWait(r);
+}
+function bOpenRules(r) {
+  r.state = 'rules'; r.phase = 'rules'; clearTimeout(r.to); clearTimeout(r.wt);
+  const host = r.mem.findIndex(x => x.host), hostName = r.mem[host]?.name || '部屋主';
+  r.mem.forEach((m, i) => send(m.ws, { t:'rules', game:'brawl', opts:r.opts,
+    teamSize:1, you:i, host, hostName }));
+}
+function bTryRematch(r) {
+  const ps = humans(r);
+  if (!ps.length || !ps.every(m => m.rematchChoice !== null && m.rematchChoice !== undefined)) return;
+  r.mem = r.mem.filter(m => !m.gone);
+  if (r.mem.length < BMIN) { r.state = 'lobby'; bLobby(r); return; }
+  if (ps.some(m => m.rematchChoice === true)) bOpenRules(r);
+  else bStart(r);
 }
 function bWait(r) {            // 全員の演出が終わる(ready)まで次のターンを始めない
   r.phase = 'wait'; r.wait = new Set(humans(r));
@@ -204,11 +248,24 @@ function bClose(ws) {
   }
   if (!humans(r).length) { clearTimeout(r.to); clearTimeout(r.wt); rooms.delete(r.code); return; }
   if (r.state === 'lobby') bLobby(r);
+  else if (r.state === 'over') bTryRematch(r);
+  else if (r.state === 'rules') bOpenRules(r);
 }
 function bMsg(ws, m) {
   const r = ws.room, me = ws.m, i = r.mem.indexOf(me);
   if (m.t === 'leave') return bClose(ws);
-  if (r.state === 'lobby' && me.host) {
+  if (r.state === 'rules' && m.t === 'setrules' && me.host) {
+    r.opts = safeOpts(m.opts); bStart(r);
+  } else if (r.state === 'rules' && m.t === 'ruleupdate' && me.host) {
+    const opts = safeOpts(m.opts);
+    humans(r).forEach(x => { if (x !== me) send(x.ws, { t:'rulesupdate', opts, teamSize:1 }); });
+  } else if (r.state === 'over' && m.t === 'again') {
+    if (me.rematchChoice !== null && me.rematchChoice !== undefined) return;
+    me.rematchChoice = !!m.changeRules;
+    const message = `${me.name}が 再戦を 選びました。相手の 選択を 待っています…`;
+    humans(r).forEach(x => send(x.ws, { t:'againwait', message }));
+    bTryRematch(r);
+  } else if (r.state === 'lobby' && me.host) {
     if (m.t === 'addcpu' && r.mem.length < BMAX) {
       let k = 1; while (r.mem.some(x => x.name === 'CPU' + k)) k++;
       r.mem.push({ ws:null, name:'CPU' + k, cpu:true, host:false }); bLobby(r);
@@ -268,7 +325,7 @@ function teamSend(r, payload) {
   });
 }
 function teamStart(r) {
-  r.state = 'play'; r.started = true; r.again = [false, false];
+  r.state = 'play'; r.phase = 'wait'; r.started = true; r.again = [false, false]; r.rematchChoice = [null, null];
   r.fighters = [0, 1].flatMap(side => teamNames(r.names[side], r.teamSize).map(name => ({
     name, l:0, hp:r.opts.lives, alive:true
   })));
@@ -424,8 +481,14 @@ function teamMsg(ws, m) {
     clearTimeout(r.to); clearTimeout(r.wt);
     r.players.forEach((p, i) => { if (i !== side) send(p, { t:'tsurrendered' }); });
   } else if (m.t === 'again' && r.state === 'over') {
-    r.again[side] = true;
-    if (r.again[0] && r.again[1]) teamStart(r);
+    requestRoomRematch(r, side, !!m.changeRules);
+  } else if (m.t === 'ruleupdate' && r.state === 'rules' && side === 0) {
+    const opts = safeOpts(m.opts), requested = Number(m.teamSize);
+    const teamSize = [1,2,3].includes(requested) ? requested : r.teamSize;
+    const payload = { t:'rulesupdate', opts, teamSize };
+    r.players.forEach((p, i) => { if (i !== 0) send(p, payload); });
+  } else if (m.t === 'setrules' && r.state === 'rules') {
+    applyRoomRules(r, side, m);
   }
 }
 
@@ -439,7 +502,7 @@ wss.on('connection', ws => {
       if (size !== 2 && size !== 3) return send(ws, { t:'err', msg:'チーム人数の指定が不正です' });
       const o = m.opts || {}, code = newCode();
       const r = { code, mode:'team', teamSize:size, state:'lobby', phase:'', players:[ws],
-        names:[cleanName(m.name)], opts:{ lives:clampLives(o.lives), showOpp:!!o.showOpp, timer:!!o.timer }, again:[false,false] };
+        names:[cleanName(m.name)], opts:safeOpts(o), again:[false,false], rematchChoice:[null,null] };
       rooms.set(code, r); ws.room = r; ws.idx = 0; send(ws, { t:'created', code }); return;
     }
     if (ws.room && ws.room.mode === 'brawl') return bMsg(ws, m);
@@ -457,7 +520,7 @@ wss.on('connection', ws => {
     if (m.t === 'create' && !ws.room) {
       const o = m.opts || {};
       const code = newCode();
-      const r = { code, names:[cleanName(m.name)], players:[ws], opts:{ lives:clampLives(o.lives), showOpp:!!o.showOpp, timer:!!o.timer }, started:false, again:[false,false] };
+      const r = { code, mode:'duel', state:'lobby', names:[cleanName(m.name)], players:[ws], opts:safeOpts(o), started:false, again:[false,false], rematchChoice:[null,null] };
       rooms.set(code, r); ws.room = r; ws.idx = 0;
       send(ws, { t:'created', code });
     } else if (m.t === 'join' && !ws.room) {
@@ -480,11 +543,16 @@ wss.on('connection', ws => {
       }
       if (r.ch[0] && r.ch[1]) resolveTurn(r);
     } else if (m.t === 'surrender' && ws.room && ws.room.started) {
-      const r = ws.room; r.started = false; clearTimeout(r.to);
+      const r = ws.room; r.started = false; r.state = 'over'; r.phase = 'over'; clearTimeout(r.to);
       r.players.forEach(p => { if (p !== ws) send(p, { t:'surrendered' }); });
-    } else if (m.t === 'again' && ws.room && ws.room.players.length === 2 && !ws.room.started) {
-      const r = ws.room; r.again[ws.idx] = true;
-      if (r.again[0] && r.again[1]) startGame(r);
+    } else if (m.t === 'again' && ws.room && ws.room.players.length === 2 && ws.room.state === 'over') {
+      requestRoomRematch(ws.room, ws.idx, !!m.changeRules);
+    } else if (m.t === 'ruleupdate' && ws.room && ws.room.state === 'rules' && ws.idx === 0) {
+      const r = ws.room, opts = safeOpts(m.opts), requested = Number(m.teamSize);
+      const teamSize = [1,2,3].includes(requested) ? requested : (r.mode === 'team' ? r.teamSize : 1);
+      send(r.players[1], { t:'rulesupdate', opts, teamSize });
+    } else if (m.t === 'setrules' && ws.room && ws.room.state === 'rules') {
+      applyRoomRules(ws.room, ws.idx, m);
     }
   });
   ws.on('close', () => {

@@ -1,13 +1,8 @@
 {
   "name": "cc-lemon-online",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "CCレモン browser battle game with team battles and lemon transfer",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
-  }
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" }
 }

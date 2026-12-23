@@ -95,7 +95,7 @@ canvas{image-rendering:pixelated;display:block}
 #timer i.run{width:0;transition:width 3s linear}
 
 #cmd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:7px;margin:4px 12px 12px;height:min(34vh,260px)}
-#cmdLeft{display:grid;grid-template-rows:1fr 1fr;gap:7px;min-width:0;min-height:0}
+#cmdLeft{display:grid;grid-template-rows:3fr 1fr;gap:7px;min-width:0;min-height:0}
 #cmdActions{display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;min-width:0;min-height:0}
 .b{font:inherit;color:var(--ink);background:linear-gradient(var(--pan),var(--pan2));border:3px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--edge);display:flex;align-items:center;gap:.5em;padding:0 .7em;cursor:pointer;text-align:left;font-size:var(--t);touch-action:manipulation;min-height:0}
 .b small{display:block;font-size:var(--s);opacity:.75}
@@ -133,7 +133,9 @@ canvas{image-rendering:pixelated;display:block}
 #tgt{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(42px,1fr);gap:7px;margin:4px 12px 12px;height:min(34vh,260px);overflow:auto}
 #tgt .b{justify-content:center;text-align:center}
 #tgt .tgt-note{grid-column:1/-1;align-self:center;text-align:center;font-size:var(--t);line-height:1.35}
-#tgt .transfer-amount{grid-column:1/-1;width:min(100%,220px);justify-self:center;font:inherit;font-size:var(--h);text-align:center;color:var(--ink);background:var(--pan);border:3px solid var(--line);border-radius:10px;padding:.2em}
+#tgt .transfer-counter{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px}
+#tgt .counter-value{min-width:2.4em;font-size:var(--H);text-align:center;font-variant-numeric:tabular-nums}
+#tgt .counter-btn{min-width:52px;min-height:48px;justify-content:center;font-size:var(--h);padding:.2em .6em}
 #tgt .transfer-help{grid-column:1/-1;text-align:center;font-size:var(--s);align-self:center}
 .spec #cmd,.spec #tgt{display:none}
 /* 乱闘: 上部に相手が横並び */
@@ -167,7 +169,10 @@ canvas{image-rendering:pixelated;display:block}
 .team-fighter.dead{opacity:.32;filter:grayscale(1)}
 .team-fighter.selecting .team-status{border-color:var(--hi-edge);box-shadow:0 0 0 2px var(--hi)}
 .team-stage{position:relative;flex:1;min-height:36px;overflow:visible}
-.team-stage:after{content:"";position:absolute;left:17%;right:17%;bottom:6%;height:7px;border-radius:50%;background:linear-gradient(#b4e08a,#7dbb55);opacity:.9}
+.team-stage:after{display:none}
+.team-floor{position:absolute;left:50%;bottom:2%;width:72%;height:22%;transform:translateX(-50%);z-index:0;display:flex;align-items:center;justify-content:center}
+.team-floor img,.team-floor canvas{width:100%;height:100%;object-fit:fill;display:block;image-rendering:pixelated}
+.team-fxw{z-index:1}
 .team-fxw{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);display:flex;justify-content:center;align-items:flex-end;z-index:1}
 .team-fxw .fx{display:flex;align-items:flex-end;justify-content:center}
 .teamBattle #cmd{height:min(31vh,230px)}
@@ -218,8 +223,8 @@ canvas{image-rendering:pixelated;display:block}
   <div class="ov" id="mmode" hidden>
     <h1 class="t">マルチ</h1>
     <div class="mode-grid">
-      <button class="b mode" id="mDuel">タイマン<small>1対1・ダブル・トリプル</small></button>
-      <button class="b mode" id="mBrawl">乱闘<small>3〜6人</small></button>
+      <button class="b mode" id="mDuel">タイマン<small>1vs1でガチ対戦</small></button>
+      <button class="b mode" id="mBrawl">乱闘<small>3〜6人で大乱闘</small></button>
     </div>
     <button class="b" id="mmBack" style="padding:.5em 1.2em">もどる</button>
   </div>
@@ -245,6 +250,7 @@ canvas{image-rendering:pixelated;display:block}
   </div>
   <div class="ov" id="opts" hidden>
     <h1 class="t" id="optT">ゲーム設定</h1>
+    <p id="rulesNote" hidden></p>
     <div id="teamOpt"><p>バトル形式</p><div class="sel" id="oTeam"></div></div>
     <p>残機</p><div class="sel" id="oLife"></div>
     <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
@@ -277,6 +283,7 @@ canvas{image-rendering:pixelated;display:block}
     <h1 id="ovT"></h1>
     <p id="ovP"></p>
     <button class="b big" id="again">もう一度</button>
+    <button class="b big" id="againRules" hidden>ルールを変えてもう一度</button>
     <button class="b" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
   </div>
 </div>
@@ -315,9 +322,9 @@ const SPRITES={
   kame_you:{img:'/assets/img/kame_you.png'},       kame_opp:{img:'/assets/img/kame_opp.png'},
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
-  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,give:MISSING,_missing:MISSING};
+  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
-const spriteName=(k,side)=>{const n=ACTIONS[k].sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:ACTIONS[k].sp};
+const spriteName=(k,side)=>{const sp=k==='G'?'give':ACTIONS[k].sp,n=sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:sp};
 function spr(name,k=1,flip=false){
   const s=SPRITES[name];let el;
   if(s.img){
@@ -381,7 +388,7 @@ function draw(){
 }
 function say(t){$('msg').textContent=t}
 const actionLabel=a=>a==='G'?'レモン渡し':(ACTIONS[a]?.name||'');
-const actionSprite=a=>a==='G'?'L':a;
+const actionSprite=a=>a;
 
 function buildButtons(){
   document.querySelectorAll('#cmd [data-a]').forEach(b=>{
@@ -397,7 +404,31 @@ function buildButtons(){
 
 /* ===== 画面切り替え ===== */
 const show=id=>document.querySelectorAll('.ov').forEach(o=>o.hidden=o.id!==id);
-let mode='solo',ws=null,leaving=false;
+let mode='solo',ws=null,leaving=false,rulePhase=null,rematchChosen=false;
+function refreshRuleSelections(){
+  const mapping=[['oTeam','teamSize',[1,2,3]],['oLife','lives',[1,2,3]],['oShow','showOpp',[true,false]],['oTime','timer',[false,true]]];
+  mapping.forEach(([id,key,values])=>[...$(id).children].forEach((b,i)=>b.classList.toggle('on',values[i]===opt[key])));
+}
+function showRuleSetup(m){
+  Object.assign(opt,m.opts||{});opt.teamSize=Number(m.teamSize)||1;
+  rulePhase={game:m.game,isHost:m.you===m.host};rematchChosen=true;
+  refreshRuleSelections();
+  $('teamOpt').hidden=m.game==='brawl';
+  $('optT').textContent='ルール変更';
+  $('rulesNote').hidden=false;
+  $('rulesNote').textContent=rulePhase.isHost?'ルールを 選んで 再戦できます':`${m.hostName||'部屋主'}が ルールを 変更しています`;
+  document.querySelectorAll('#opts .sel .b').forEach(b=>b.disabled=!rulePhase.isHost);
+  $('start').hidden=!rulePhase.isHost;$('start').disabled=false;$('start').textContent='このルールで再戦';
+  $('optBack').hidden=true;
+  show('opts');
+}
+function chooseRematch(changeRules){
+  if(rematchChosen)return;
+  rematchChosen=true;$('again').disabled=true;$('againRules').disabled=true;
+  send({t:'again',changeRules:!!changeRules});
+  $('ovP').textContent='相手の 選択を 待っています…';
+}
+
 
 /* ===== 時間制限 ===== */
 function stopTimer(){clearTimeout(tmo);$('tbar').classList.remove('run');$('timer').classList.toggle('on',opt.timer)}
@@ -457,9 +488,10 @@ function burst(fx){
 async function animate(a,b,who,gives=[]){
   aim();
   const fy=$('fxY'),fc=$('fxC'),aa=actionSprite(a),bb=actionSprite(b);
+  const ra=aa==='G'?'L':aa,rb=bb==='G'?'L':bb;
   say('CC…');await sleep(500);
   [[fy,aa,'y'],[fc,bb,'c']].forEach(([f,k,sd])=>{
-    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),SIZE[k]*BATTLE_SCALE*SIDE_SCALE[sd],sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),(SIZE[k]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE[sd],sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
   });
   say(`${names.you}: ${actionLabel(a)}！　　${names.cpu}: ${actionLabel(b)}！`);
   await sleep(800);
@@ -468,14 +500,14 @@ async function animate(a,b,who,gives=[]){
   await sleep(750);
   if(bb==='M'&&'PK'.includes(aa)){fy.classList.remove('fly');fy.classList.add('back')}
   if(aa==='M'&&'PK'.includes(bb)){fc.classList.remove('fly');fc.classList.add('back')}
-  const o=resolve(aa,bb);
-  say(describe(aa,bb,o));
-  if(o.you&&aa==='L'&&a!=='G')burst(fy);
-  if(o.cpu&&bb==='L'&&b!=='G')burst(fc);
+  const o=resolve(ra,rb);
+  say(describe(ra,rb,o));
+  if(o.you&&ra==='L'&&a!=='G')burst(fy);
+  if(o.cpu&&rb==='L'&&b!=='G')burst(fc);
   if(o.you)$('stY').classList.add('blink');
   if(o.cpu)$('stC').classList.add('blink');
   if(o.you||o.cpu)$('arena').classList.add('flash');
-  await sleep(aa==='L'&&bb==='L'&&a!=='G'&&b!=='G'?MSG_MS.charge:MSG_MS.other);
+  await sleep(ra==='L'&&rb==='L'&&a!=='G'&&b!=='G'?MSG_MS.charge:MSG_MS.other);
   for(const g of gives){
     say(`${g.from}は ${g.to}に レモンを ${g.amount}こ ゆずった！`);await sleep(MSG_MS.other);
   }
@@ -493,7 +525,13 @@ function after(){
   }
   say(`${names.you}は どうする？`);busy=false;draw();startTimer();
 }
-function showOver(t,p){gid++;busy=true;stopTimer();draw();$('ovT').textContent=t;$('ovP').textContent=p;setTimeout(()=>show('over'),700)}
+function showOver(t,p){
+  gid++;busy=true;stopTimer();draw();rematchChosen=false;rulePhase=null;
+  $('ovT').textContent=t;$('ovP').textContent=p;
+  $('again').disabled=false;$('againRules').disabled=false;
+  $('againRules').hidden=!['online','team','brawl'].includes(mode);
+  setTimeout(()=>show('over'),700);
+}
 
 async function pick(a){
   if(mode==='brawl')return bpick(a);
@@ -543,14 +581,23 @@ function connect(onopen){
   ws.onmessage=e=>onMsg(JSON.parse(e.data));
   ws.onclose=()=>{if(!leaving&&(mode==='online'||mode==='brawl'||mode==='team')){showOver('接続エラー','サーバーとの接続が切断されました')}};
 }
-function leave(){gid++;B=null;T=null;pending=null;$('arena').classList.remove('brawl','teamBattle');$('app').classList.remove('spec');$('cmd').hidden=false;$('tgt').hidden=true;leaving=true;if(ws)ws.close();ws=null;mode='solo';stopTimer();show('top')}
+function leave(){gid++;B=null;T=null;pending=null;rulePhase=null;rematchChosen=false;$('arena').classList.remove('brawl','teamBattle');$('app').classList.remove('spec');$('cmd').hidden=false;$('tgt').hidden=true;leaving=true;if(ws)ws.close();ws=null;mode='solo';stopTimer();show('top')}
 async function onMsg(m){
+  if(m.t==='rules')return showRuleSetup(m);
+  if(m.t==='rulesupdate'){
+    if(rulePhase&&!rulePhase.isHost){Object.assign(opt,m.opts||{});opt.teamSize=Number(m.teamSize)||1;refreshRuleSelections()}
+    return;
+  }
+  if(m.t==='againwait'){
+    if(!rematchChosen)$('ovP').textContent=m.message||'もう一人の 選択を 待っています…';
+    return;
+  }
   if(m.t==='lobby')return renderLobby(m);
   if('tstart tturn tres tsurrendered'.split(' ').includes(m.t)){teamQ.push(m);return teamPump()}
   if('bstart bres bout bturn bover'.split(' ').includes(m.t)){bq.push(m);return bpump()}
   if(m.t==='created'){$('roomCode').textContent=m.code;show('wait')}
   else if(m.t==='err'){leaving=true;ws.close();$('mpErr').textContent=m.msg;show('mp')}
-  else if(m.t==='start'){Object.assign(opt,m.opts);duelYou=m.you;names.you=m.names[m.you];names.cpu=m.names[1-m.you];begin();if(!opt.showOpp)S.cpu.l=null;draw()}
+  else if(m.t==='start'){mode='online';rulePhase=null;rematchChosen=false;T=null;$('arena').classList.remove('teamBattle','brawl');Object.assign(opt,m.opts);duelYou=m.you;names.you=m.names[m.you];names.cpu=m.names[1-m.you];begin();if(!opt.showOpp)S.cpu.l=null;draw()}
   else if(m.t==='res'){
     if(ended)return;
     const o=await animate(m.a,m.b,'あいて',m.gives||[]);
@@ -574,7 +621,12 @@ function makeSel(id,items,key){
   const box=$(id);
   items.forEach(([label,val])=>{
     const b=document.createElement('button');b.className='b'+(opt[key]===val?' on':'');b.textContent=label;
-    b.onclick=()=>{opt[key]=val;[...box.children].forEach(c=>c.classList.toggle('on',c===b))};
+    b.onclick=()=>{
+      opt[key]=val;[...box.children].forEach(c=>c.classList.toggle('on',c===b));
+      if(rulePhase&&rulePhase.isHost){
+        send({t:'ruleupdate',opts:{lives:opt.lives,showOpp:opt.showOpp,timer:opt.timer},teamSize:opt.teamSize||1});
+      }
+    };
     box.append(b);
   });
 }
@@ -583,13 +635,14 @@ makeSel('oShow',[['表示',true],['隠す',false]],'showOpp');
 makeSel('oTime',[['なし',false],['あり',true]],'timer');
 makeSel('oTeam',[['タイマン',1],['ダブル',2],['トリプル',3]],'teamSize');
 
-$('mSolo').onclick=()=>{mode='solo';readName();names.cpu='CPU';$('teamOpt').hidden=false;$('optT').textContent='ソロ せってい';$('start').textContent='スタート';show('opts')};
+$('mSolo').onclick=()=>{rulePhase=null;mode='solo';readName();names.cpu='CPU';$('rulesNote').hidden=true;$('optBack').hidden=false;$('start').hidden=false;document.querySelectorAll('#opts .sel .b').forEach(b=>b.disabled=false);$('teamOpt').hidden=false;$('optT').textContent='ソロ せってい';$('start').textContent='スタート';show('opts')};
 $('mMulti').onclick=()=>{readName();show('mmode')};
 $('mDuel').onclick=()=>{mpMode='duel';$('mpT').textContent='マルチ対戦';$('mpErr').textContent='';show('mp')};
 $('mBrawl').onclick=()=>{mpMode='brawl';$('mpT').textContent='マルチ(乱闘)';$('mpErr').textContent='';show('mp')};
 $('mmBack').onclick=()=>show('top');
 $('mCreate').onclick=()=>{
   mode=mpMode==='brawl'?'brawl':'online';
+  rulePhase=null;$('rulesNote').hidden=true;$('optBack').hidden=false;$('start').hidden=false;document.querySelectorAll('#opts .sel .b').forEach(b=>b.disabled=false);
   $('teamOpt').hidden=mpMode==='brawl';
   $('optT').textContent='ロビー せってい';$('start').textContent='ロビーを作る';show('opts');
 };
@@ -599,17 +652,29 @@ $('mJoin').onclick=()=>{
   mode=mpMode==='brawl'?'brawl':'online';$('mpErr').textContent='';connect(()=>send({t:'join',code:c,name:names.you}));
 };
 $('start').onclick=()=>{
+  if(rulePhase){
+    if(!rulePhase.isHost)return;
+    const opts={lives:opt.lives,showOpp:opt.showOpp,timer:opt.timer};
+    send(rulePhase.game==='brawl'?{t:'setrules',opts}:{t:'setrules',opts,teamSize:opt.teamSize||1});
+    $('start').disabled=true;$('start').textContent='再戦を 準備しています…';
+    return;
+  }
   if(mode==='solo'){if(opt.teamSize>1)teamBegin();else begin();return}
   const teamSize=opt.teamSize||1;
   const createMode=mpMode==='brawl'?'brawl':(teamSize>1?'team':'duel');
   connect(()=>send({t:'create',mode:createMode,teamSize, name:names.you,
     opts:{lives:opt.lives,showOpp:opt.showOpp,timer:opt.timer}}));
 };
-$('optBack').onclick=()=>show(mode==='solo'?'top':'mp');
+$('optBack').onclick=()=>{if(rulePhase)return;show(mode==='solo'?'top':'mp')};
 $('mpBack').onclick=()=>show('mmode');
 $('waitBack').onclick=leave;
 $('toTitle').onclick=leave;
-$('again').onclick=()=>{if(mode==='brawl'){send({t:'lobby'});return}if(mode==='solo')begin();else if(mode==='teamSolo')teamBegin();else{send({t:'again'});$('ovP').textContent=`${names.cpu}の 返事を 待っています…`}};
+$('again').onclick=()=>{
+  if(mode==='solo'){begin();return}
+  if(mode==='teamSolo'){teamBegin();return}
+  if(['online','team','brawl'].includes(mode))chooseRematch(false);
+};
+$('againRules').onclick=()=>{if(['online','team','brawl'].includes(mode))chooseRematch(true)};
 /* 床・立ち位置 */
 document.documentElement.style.setProperty('--sprite-n',8*SIZE.L*BATTLE_SCALE*SIDE_SCALE.c); // 相手側の標準の高さ(相手の上辺の位置合わせに使う)
 mountFloor('flY','floor_you');mountFloor('flC','floor_opp');
@@ -675,16 +740,21 @@ function showChoicePanel(title,choices,onBack){
 function showTransferAmount(actorName,target,max,onConfirm,onBack){
   const box=$('tgt');box.replaceChildren();
   const note=document.createElement('div');note.className='tgt-note';
-  note.textContent=`${actorName} → ${target.name}　いくつ ゆずる？（のこり ${max}）`;
+  note.textContent=`${actorName} → ${target.name}　いくつ ゆずる？`;
   box.append(note);
-  const input=document.createElement('input');input.className='transfer-amount';input.type='number';input.inputMode='numeric';
-  input.min='1';input.max=String(max);input.step='1';input.value='1';input.setAttribute('aria-label','譲渡するレモンの数');box.append(input);
-  const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}こ`;box.append(help);
-  const ok=document.createElement('button');ok.className='b';ok.textContent='ゆずる';
-  ok.onclick=()=>{const amount=Number(input.value);if(!Number.isInteger(amount)||amount<1||amount>max){help.textContent=`1〜${max}こで 入力してね`;return}onConfirm(amount)};
-  box.append(ok);
+  let amount=1;
+  const counter=document.createElement('div');counter.className='transfer-counter';
+  const down=document.createElement('button');down.className='b counter-btn';down.type='button';down.textContent='－';down.setAttribute('aria-label','1こ減らす');
+  const value=document.createElement('output');value.className='counter-value';value.setAttribute('aria-live','polite');value.setAttribute('aria-label','譲渡するレモンの数');
+  const up=document.createElement('button');up.className='b counter-btn';up.type='button';up.textContent='＋';up.setAttribute('aria-label','1こ増やす');
+  const refresh=()=>{value.textContent=String(amount);down.disabled=amount<=1;up.disabled=amount>=max};
+  down.onclick=()=>{amount=Math.max(1,amount-1);refresh()};
+  up.onclick=()=>{amount=Math.min(max,amount+1);refresh()};
+  counter.append(down,value,up);box.append(counter);
+  const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}こ　（のこり ${max}こ）`;box.append(help);
+  const ok=document.createElement('button');ok.className='b';ok.textContent='ゆずる';ok.onclick=()=>onConfirm(amount);box.append(ok);
   const back=document.createElement('button');back.className='b';back.textContent='もどる';back.onclick=onBack;box.append(back);
-  $('cmd').hidden=true;$('tgt').hidden=false;input.focus();
+  refresh();$('cmd').hidden=true;$('tgt').hidden=false;(max>1?up:ok).focus();
 }
 function openTransfer(){
   if(busy)return;
@@ -761,12 +831,12 @@ function evText(e){
   const P=B.players,N=i=>P[i].name,A=k=>ACTIONS[k].name;
   switch(e.k){
     case 'hit':return `${N(e.to)}に ${N(e.by)}の ${A(e.a)}が めいちゅう！`;
-    case 'block':return `${N(e.to)}の バリアーが ${N(e.by)}の ピストルを ふせいだ！`;
-    case 'reflect':return `${N(e.to)}の ミラーが ${N(e.by)}の ${A(e.a)}を はねかえした！`;
+    case 'block':return `バリアーが ${N(e.by)}の ピストルを ふせいだ！`;
+    case 'reflect':return `ミラーが ${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case 'beat':return `${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case 'draw':return `${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
-    case 'out':return `${N(e.to)}は だつらく！`;
-    case 'give':return `${N(e.by)}は ${N(e.to)}に レモンを ${e.amount}こ ゆずった！`;
+    case 'out':return `${N(e.to)}は 倒れた！`;
+    case 'give':return `${N(e.by)}は ${N(e.to)}に レモンを ${e.amount}個 渡した！`;
   }
 }
 async function banimate(m){
@@ -776,7 +846,7 @@ async function banimate(m){
   for(const i of m.order){
     const {a,t}=m.acts[i],f=fxOf(i),me=i===B.you;
     f.className='fx';
-    f.replaceChildren(spr(spriteName(actionSprite(a),me?'y':'c'),me?SIZE[actionSprite(a)]*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
+    f.replaceChildren(spr(spriteName(actionSprite(a),me?'y':'c'),me?(SIZE[actionSprite(a)]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(a)}`);await sleep(MSG_MS.cmd);
     if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
@@ -826,7 +896,7 @@ const bq=[];let bbusy=false;
 async function bpump(){if(bbusy)return;bbusy=true;try{while(bq.length)await bhandle(bq.shift())}finally{bbusy=false}}
 async function bhandle(m){
   if(m.t==='bstart'){
-    Object.assign(opt,m.opts);mode='brawl';leaving=false;pending=null;
+    Object.assign(opt,m.opts);mode='brawl';leaving=false;pending=null;rulePhase=null;rematchChosen=false;
     B={you:m.you,players:m.players.map(p=>({...p,l:0,hp:m.opts.lives,alive:true}))};
     if(!opt.showOpp)B.players.forEach((p,i)=>{if(i!==B.you)p.l=null});
     names.you=B.players[B.you].name;
@@ -882,9 +952,11 @@ function teamBuildBoard(){
     st.append(nm,stats);
     const popup=document.createElement('div');popup.className='backwater-pop';popup.textContent='背水の陣';popup.hidden=true;
     const stage=document.createElement('div');stage.className='team-stage';
+    const floor=document.createElement('div');floor.className='team-floor';
+    floor.append(floorNode(mine?'floor_you':'floor_opp'));
     const fxw=document.createElement('div');fxw.className='team-fxw';
     const fx=document.createElement('div');fx.className='fx';fx.id=`tfx${i}`;
-    fxw.append(fx);stage.append(fxw);
+    fxw.append(fx);stage.append(floor,fxw);
     card.append(st,stage,popup);
     (mine?$('teamYou'):$('teamOpp')).append(card);
   });
@@ -1079,15 +1151,24 @@ async function teamAnimate(m){
     const c=m.acts[i];if(!c)continue;
     const f=$(`tfx${i}`),mine=teamSideOf(i)===T.you;
     const ak=actionSprite(c.a);
-    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),SIZE[ak]*.58,!mine&&FLIP_OPP));
+    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*.58,!mine&&FLIP_OPP));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.cmd);
     if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
   }
   m.order.forEach(i=>{
     const act=m.acts[i],t=act?.t;if(!act||!'PK'.includes(act.a)||t==null||t<0)return;
-    const f=$(`tfx${i}`),g=$(`tfx${t}`),A=f.getBoundingClientRect(),G=g.getBoundingClientRect();
+    const f=$(`tfx${i}`),g=$(`tfx${t}`),A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
     f.classList.remove('show');f.style.opacity=1;
+    f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
+  });
+  // 味方を守るバリアー/ミラーも、弾が飛ぶタイミングで守る相手の位置へ移動させる。
+  const guardMoves=new Set();
+  (m.ev||[]).forEach(e=>{
+    if(!['block','reflect'].includes(e.k)||!Number.isInteger(e.guard)||e.guard===e.to)return;
+    const key=`${e.guard}:${e.to}`;if(guardMoves.has(key))return;guardMoves.add(key);
+    const f=$(`tfx${e.guard}`),g=$(`tfx${e.to}`);if(!f||!g)return;
+    const A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
     f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
   });
   await sleep(800);
@@ -1133,7 +1214,7 @@ function teamBegin(){
 }
 async function teamHandle(m){
   if(m.t==='tstart'){
-    Object.assign(opt,m.opts);mode='team';B=null;ended=false;T={local:false,online:true,you:m.you,teamSize:m.teamSize,waiting:true,cursor:null,pending:null,actions:null,
+    Object.assign(opt,m.opts);mode='team';rulePhase=null;rematchChosen=false;B=null;ended=false;T={local:false,online:true,you:m.you,teamSize:m.teamSize,waiting:true,cursor:null,pending:null,actions:null,
       fighters:m.names.map(name=>({name,l:0,hp:m.opts.lives,alive:true}))};
     teamStartBoard();show('');busy=true;say('チームバトルが はじまった！');
     await sleep(1300);if(T&&!leaving)send({t:'ready'});

@@ -42,6 +42,7 @@
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
   --multi-status-width:11em; /* 例: 9em / 12em / 15em */
+  --team-w-you:30%; --team-w-opp:22%; /* チーム戦の1キャラぶんの幅(味方=左下 / 敵=右上)。大きいほど絵や台座も大きく */
   --backwater-text-color:#ffa735; /* 背水の陣ポップアップ文字色 */
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -156,8 +157,10 @@ canvas{image-rendering:pixelated;display:block}
 #teamBoard{position:absolute;inset:4% 2%;display:none;flex-direction:column;justify-content:space-between;gap:5%;z-index:1;pointer-events:none}
 .teamBattle #stC,.teamBattle #spC,.teamBattle #stY,.teamBattle #spY,.teamBattle #foes{display:none!important}
 .teamBattle #teamBoard{display:flex}
-.team-side{display:flex;flex:1;min-height:0;align-items:stretch;justify-content:center;gap:7px}
-.team-fighter{position:relative;display:flex;flex:1 1 0;min-width:0;max-width:50%;flex-direction:column;gap:3px}
+.team-side{display:flex;flex:1;min-height:0;align-items:stretch;justify-content:flex-start;gap:7px}
+#teamOpp{justify-content:flex-end}   /* 敵は右上へ寄せる */
+.team-fighter{position:relative;display:flex;flex:0 0 var(--team-w-opp);min-width:0;flex-direction:column;gap:3px}
+#teamYou .team-fighter{flex-basis:var(--team-w-you)}
 .team-status{position:relative!important;inset:auto!important;width:var(--multi-status-width)!important;min-width:0!important;max-width:100%;align-self:center;padding:.12em .28em!important;font-size:var(--s)!important;line-height:1.2!important;text-align:center;overflow:hidden}
 .team-name{display:flex;align-items:center;justify-content:center;gap:.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .team-name span:first-child{overflow:hidden;text-overflow:ellipsis}
@@ -183,6 +186,7 @@ canvas{image-rendering:pixelated;display:block}
 
 .lb{list-style:none;margin:0;padding:0;width:min(80%,18em);display:flex;flex-direction:column;gap:6px}
 .lb li{padding:.3em .8em;text-align:left;font-size:var(--t)}
+.lb .lb-team{font-size:var(--s);opacity:.8;text-align:left;margin-top:4px;padding:0 .4em}
 </style>
 </head>
 <body>
@@ -229,11 +233,13 @@ canvas{image-rendering:pixelated;display:block}
     <button class="b" id="mmBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="lobby" hidden>
-    <h1 class="t">乱闘ロビー</h1>
+    <h1 class="t" id="lbTitle">乱闘ロビー</h1>
     <div class="codeview" id="lbCode"></div>
     <ul class="lb" id="lbList"></ul>
+    <button class="b" id="lbTeam" hidden>チームを かえる</button>
     <p id="lbHint"></p>
     <div class="pcol" id="lbHost">
+      <div class="sel" id="lbFmt"></div>
       <div class="sel"><button class="b" id="lbAdd">CPUを ふやす</button><button class="b" id="lbDel">へらす</button></div>
       <button class="b big" id="lbStart">スタート</button>
     </div>
@@ -288,14 +294,20 @@ canvas{image-rendering:pixelated;display:block}
   </div>
 </div>
 
+<script src="/rules.js"></script>
 <script>
+/* ccレモン クライアント。遊び方の種類:
+   ソロ   … タイマン / ダブル / トリプル(vs CPU。判定は rules.js をブラウザ内で実行)
+   マルチ … タイマン / ダブル / トリプル(1人が陣営の全キャラを操作) と、乱闘(3〜6人)・乱闘チーム(2vs2 / 3vs3)
+   ルールの中身は public/rules.js(サーバーと共通)。画面の見た目の調整値は、ファイル先頭の :root とこのあたりの定数です。 */
 /* ===== ルール設定 ===== */
+/* 消費レモンは public/rules.js の COST が元です(サーバーと共通) */
 const ACTIONS={
-  L:{name:'レモン',    cost:0,sp:'lemon'},
-  P:{name:'ピストル',  cost:2,sp:'pistol'},
-  B:{name:'バリアー',  cost:1,sp:'barrier'},
-  M:{name:'ミラー',    cost:2,sp:'mirror'},
-  K:{name:'かめはめ波',cost:4,sp:'kame'}
+  L:{name:'レモン',cost:Rules.COST.L,sp:'lemon'},
+  P:{name:'ピストル',cost:Rules.COST.P,sp:'pistol'},
+  B:{name:'バリアー',cost:Rules.COST.B,sp:'barrier'},
+  M:{name:'ミラー',cost:Rules.COST.M,sp:'mirror'},
+  K:{name:'かめはめ波',cost:Rules.COST.K,sp:'kame'}
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
 /* 結果メッセージの表示時間(ミリ秒) */
@@ -303,6 +315,7 @@ const MSG_MS={charge:800, other:2000, cmd:1000, pick:1200}; // 乱闘: cmd=「�
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const TEAM_SCALE={y:.7,c:.45};  // ダブル/トリプル/乱闘チームの絵の倍率。y=味方(大きめ) / c=敵(小さめ)
 const SIDE_SCALE={y:1.8,c:1};  // 側ごとの倍率。y=自分 / c=相手。自分だけ大きくするなら y を大きく
 const FLIP_OPP=true;  // 戦闘中、相手側の絵(_opp)を左右反転して表示する。反転済みの画像を自分で用意したら false
 const SIZE={L:2.5,P:2.5,B:2.5,M:2.5,K:2.5};              // 行動ごとの基本の大きさ
@@ -343,17 +356,7 @@ function spr(name,k=1,flip=false){
 }
 
 /* ===== 判定: x の行動が y に対して誰を倒すか 'y'(相手)/'x'(自分=反射)/null ===== */
-function hits(x,y){
-  if(x==='P'){ if(y==='L')return'y'; if(y==='M'||y==='K')return'x'; }
-  if(x==='K'){ if(y==='L'||y==='B'||y==='P')return'y'; if(y==='M')return'x'; }
-  return null;
-}
-function resolve(a,b){
-  const o={you:false,cpu:false};
-  const r1=hits(a,b); if(r1==='y')o.cpu=true; if(r1==='x')o.you=true;
-  const r2=hits(b,a); if(r2==='y')o.you=true; if(r2==='x')o.cpu=true;
-  return o;
-}
+function resolve(a,b){const [y,c]=Rules.duel(a,b);return{you:y,cpu:c}}
 function describe(a,b,o){
   const N=k=>ACTIONS[k].name;
   if(a===b&&'PK'.includes(a))return `おたがい ${N(a)}！ 引き分け！`;
@@ -388,7 +391,6 @@ function draw(){
 }
 function say(t){$('msg').textContent=t}
 const actionLabel=a=>a==='G'?'レモン渡し':(ACTIONS[a]?.name||'');
-const actionSprite=a=>a;
 
 function buildButtons(){
   document.querySelectorAll('#cmd [data-a]').forEach(b=>{
@@ -439,12 +441,7 @@ function startTimer(){
   tmo=setTimeout(timeUp,TIME_LIMIT*1000);
 }
 
-function cpuPick(){
-  const ok=Object.keys(ACTIONS).filter(k=>ACTIONS[k].cost<=S.cpu.l);
-  const w={L:S.cpu.l<2?4:2,P:2.5,B:2,M:2,K:S.cpu.l>=4?4:0};
-  const pool=ok.flatMap(k=>Array(Math.round((w[k]||1)*2)).fill(k));
-  return pool[Math.floor(Math.random()*pool.length)];
-}
+function cpuPick(){return Rules.cpuChoose(S.cpu.l)}
 
 /* ===== 演出(ソロ・オンライン共通) ===== */
 /* レモン果汁が弾ける演出(レモンのまま攻撃を受けたとき) */
@@ -487,7 +484,7 @@ function burst(fx){
 }
 async function animate(a,b,who,gives=[]){
   aim();
-  const fy=$('fxY'),fc=$('fxC'),aa=actionSprite(a),bb=actionSprite(b);
+  const fy=$('fxY'),fc=$('fxC'),aa=a,bb=b;
   const ra=aa==='G'?'L':aa,rb=bb==='G'?'L':bb;
   say('CC…');await sleep(500);
   [[fy,aa,'y'],[fc,bb,'c']].forEach(([f,k,sd])=>{
@@ -593,7 +590,7 @@ async function onMsg(m){
     return;
   }
   if(m.t==='lobby')return renderLobby(m);
-  if('tstart tturn tres tsurrendered'.split(' ').includes(m.t)){teamQ.push(m);return teamPump()}
+  if('tstart tturn tres tsurrendered tout tover'.split(' ').includes(m.t)){teamQ.push(m);return teamPump()}
   if('bstart bres bout bturn bover'.split(' ').includes(m.t)){bq.push(m);return bpump()}
   if(m.t==='created'){$('roomCode').textContent=m.code;show('wait')}
   else if(m.t==='err'){leaving=true;ws.close();$('mpErr').textContent=m.msg;show('mp')}
@@ -813,13 +810,9 @@ function bpick(a){
 function timeUp(){
   if(mode==='team'||mode==='teamSolo')return teamTimeUp();
   if(pending==='G'){
-    pending=null;
-    if(T)T.pending=null;
-    $('tgt').hidden=true;$('cmd').hidden=false;
+    pending=null;$('tgt').hidden=true;$('cmd').hidden=false;
     say('時間切れ！ レモンを チャージ');
-    if(mode==='brawl')return bsend('L',-1);
-    if(mode==='team'||mode==='teamSolo')return teamCommitAction('L',-1);
-    return pick('L');
+    return mode==='brawl'?bsend('L',-1):pick('L');
   }
   if(mode!=='brawl'){say('時間切れ！ レモンを チャージ');return pick('L')}
   if(pending){say('時間切れ！ あいてを ランダムに きめた');bsend(pending,-1)}
@@ -846,7 +839,7 @@ async function banimate(m){
   for(const i of m.order){
     const {a,t}=m.acts[i],f=fxOf(i),me=i===B.you;
     f.className='fx';
-    f.replaceChildren(spr(spriteName(actionSprite(a),me?'y':'c'),me?(SIZE[actionSprite(a)]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
+    f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?(SIZE[a]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(a)}`);await sleep(MSG_MS.cmd);
     if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
@@ -963,7 +956,7 @@ function teamBuildBoard(){
 }
 function teamDraw(){
   if(!T)return;
-  const own=T.you*T.teamSize,opp=(1-T.you)*T.teamSize;
+  const own=T.me??T.you*T.teamSize,opp=(1-T.you)*T.teamSize;
   S={you:T.fighters[own]||{l:0,hp:0},cpu:T.fighters[opp]||{l:0,hp:0}};
   T.fighters.forEach((f,i)=>{
     const card=$(`tcard${i}`);if(!card)return;
@@ -992,15 +985,15 @@ function teamOpenTurn(){
   if(!T)return;
   T.actions=Array(T.fighters.length).fill(null);T.pending=null;pending=null;T.waiting=false;
   T.cursor=teamNextActor();
-  if(T.cursor==null){busy=true;teamDraw();return}
+  $('app').classList.toggle('spec',T.cursor==null);   // 自分のキャラが倒れたら観戦
+  if(T.cursor==null){busy=true;teamDraw();say('かんせんちゅう…');return}
   busy=false;teamDraw();
   say(`${T.fighters[T.cursor].name}は どうする？`);startTimer();
 }
 function teamNextActor(){
   if(!T)return null;
-  const start=T.you*T.teamSize;
-  for(let i=start;i<start+T.teamSize;i++)if(T.fighters[i].alive&&!T.actions[i])return i;
-  return null;
+  const i=T.mine.find(i=>T.fighters[i].alive&&!T.actions[i]);
+  return i===undefined?null:i;
 }
 function teamPick(a){
   if(!T||busy||T.waiting||T.cursor==null)return;
@@ -1048,88 +1041,16 @@ function teamTimeUp(){
   if(T.pending){say('時間切れ！ あいてを ランダムに きめた');teamCommitAction(T.pending,-1)}
   else{say('時間切れ！ レモンを チャージ');teamCommitAction('L',-1)}
 }
-function cpuPickLevel(l,side,fighters){
-  const ok=Object.keys(ACTIONS).filter(k=>teamActionCost(side,k,fighters)<=l);
-  const w={L:l<2?4:2,P:2.5,B:2,M:2,K:4};
-  const pool=ok.flatMap(k=>Array(Math.round((w[k]||1)*2)).fill(k));
-  return pool[Math.floor(Math.random()*pool.length)]||'L';
-}
 function teamAllChosen(){
   if(!T)return;
   stopTimer();busy=true;T.waiting=true;T.cursor=null;$('cmd').hidden=false;$('tgt').hidden=true;teamDraw();
   if(T.local){
-    const side=1-T.you,start=side*T.teamSize;
-    const enemyStart=T.you*T.teamSize;
-    for(let i=start;i<start+T.teamSize;i++)if(T.fighters[i].alive){
-      const a=cpuPickLevel(T.fighters[i].l,side,T.fighters);
-      const targets=Array.from({length:T.teamSize},(_,j)=>enemyStart+j).filter(j=>T.fighters[j].alive);
-      let t=-1;
-      if('PK'.includes(a))t=targets[Math.floor(Math.random()*targets.length)];
-      else if(a==='B'||a==='M'){
-        const allies=Array.from({length:T.teamSize},(_,j)=>side*T.teamSize+j).filter(j=>T.fighters[j].alive);
-        t=allies[Math.floor(Math.random()*allies.length)];
-      }
-      T.actions[i]={a,t,amount:0};
-    }
-    const result=teamResolveLocal();teamAnimate(result);return;
+    Object.entries(Rules.cpuTeam(T.fighters,T.teamSize,1-T.you)).forEach(([i,c])=>{T.actions[i]=c});
+    teamAnimate(Rules.resolveTeam(T.fighters,T.teamSize,T.actions,opt.showOpp));return;
   }
-  const start=T.you*T.teamSize,actions=[];
-  for(let i=start;i<start+T.teamSize;i++)if(T.fighters[i].alive){
-    const c=T.actions[i];actions.push({i,a:c.a,t:c.t,amount:c.amount||0});
-  }
-  say('あいての チームの 選択を 待っています…');
+  const actions=T.mine.filter(i=>T.fighters[i].alive).map(i=>{const c=T.actions[i];return{i,a:c.a,t:c.t,amount:c.amount||0}});
+  say(T.me!=null?'ほかの プレイヤーの 選択を 待っています…':'あいての チームの 選択を 待っています…');
   send({t:'tact',actions});
-}
-function teamResolveLocal(){
-  const n=T.teamSize,F=T.fighters.map(f=>({...f})),alive0=F.map(f=>f.alive),lem0=F.map(f=>f.l);
-  const acts=T.actions.map((c,i)=>alive0[i]&&c?{a:c.a,t:c.t,amount:c.amount||0}:null);
-  acts.forEach((c,i)=>{
-    if(!c)return;
-    const side=Math.floor(i/n);
-    if('PK'.includes(c.a)){
-      if(!(Number.isInteger(c.t)&&c.t>=0&&Math.floor(c.t/n)!==side&&alive0[c.t])){
-        const st=(1-side)*n,cand=Array.from({length:n},(_,j)=>st+j).filter(j=>alive0[j]);
-        c.t=cand[Math.floor(Math.random()*cand.length)];
-      }
-    }else if(c.a==='B'||c.a==='M'){
-      if(!(Number.isInteger(c.t)&&c.t>=side*n&&c.t<(side+1)*n&&alive0[c.t]))c.t=i;
-    }else if(c.a==='G'){
-      const valid=Number.isInteger(c.t)&&c.t>=0&&c.t<F.length&&c.t!==i&&alive0[c.t];
-      if(!valid){const cand=alive0.map((v,j)=>v&&j!==i?j:-1).filter(j=>j>=0);c.t=cand[Math.floor(Math.random()*cand.length)];}
-      c.amount=Math.max(1,Math.min(F[i].l,Math.floor(c.amount||1)));
-      F[i].l-=c.amount;
-    }else c.t=-1;
-    if(c.a!=='G')F[i].l-=teamActionCost(side,c.a,F);
-  });
-  const ev=[],hit=new Set();
-  // Transfers are applied after command costs, so a received lemon cannot fund a move chosen this turn.
-  acts.forEach((c,i)=>{
-    if(c&&c.a==='G'&&c.t>=0){F[c.t].l+=c.amount;ev.push({k:'give',by:i,to:c.t,amount:c.amount});}
-  });
-  acts.forEach((c,x)=>{
-    if(!c||!'PK'.includes(c.a))return;
-    const y=c.t,d=acts[y];if(!d)return;
-    const guards=acts.map((g,i)=>g&&(g.a==='B'||g.a==='M')&&g.t===y?{a:g.a,by:i}:null).filter(Boolean);
-    const mirror=guards.find(g=>g.a==='M'),barrier=guards.find(g=>g.a==='B');
-    if(mirror){ev.push({k:'reflect',by:x,to:y,a:c.a,v:x,guard:mirror.by});hit.add(x);return;}
-    if(barrier){
-      if(c.a==='P'){ev.push({k:'block',by:x,to:y,v:y,guard:barrier.by});return;}
-      ev.push({k:'hit',by:x,to:y,a:c.a,v:y});hit.add(y);return;
-    }
-    if('PK'.includes(d.a)&&d.t===x){
-      if(d.a===c.a){if(x<y)ev.push({k:'draw',by:x,to:y,a:c.a});}
-      else if(c.a==='K'){ev.push({k:'beat',by:x,to:y,v:y});hit.add(y);}
-    }else{ev.push({k:'hit',by:x,to:y,a:c.a,v:y});hit.add(y);}
-  });
-  acts.forEach((c,i)=>{if(c&&c.a==='L')F[i].l++});
-  const dead=[];hit.forEach(i=>{F[i].hp--;if(F[i].hp<=0){F[i].alive=false;dead.push(i)}});
-  dead.forEach(i=>ev.push({k:'out',to:i}));
-  const backwater=[0,1].flatMap(side=>{const before=alive0.slice(side*n,(side+1)*n).filter(Boolean).length;const after=F.slice(side*n,(side+1)*n).filter(f=>f.alive).length;return before>1&&after===1?F.map((f,i)=>Math.floor(i/n)===side&&f.alive?i:-1).filter(i=>i>=0):[]});
-  const order=alive0.map((a,i)=>a?[i,Math.random()]:null).filter(Boolean)
-    .sort((a,b)=>opt.showOpp?(lem0[b[0]]-lem0[a[0]]||a[1]-b[1]):a[1]-b[1]).map(x=>x[0]);
-  const alive=[0,1].map(side=>F.slice(side*n,(side+1)*n).filter(f=>f.alive).length);
-  const over=alive[0]===0||alive[1]===0?{win:alive.map((v,i)=>v>0?i:-1).filter(i=>i>=0),draw:alive[0]===0&&alive[1]===0}:null;
-  return{order,acts,ev,over,fighters:F,backwater};
 }
 function teamEventText(e){
   const F=T.fighters,N=i=>F[i].name,A=k=>ACTIONS[k].name;
@@ -1150,8 +1071,8 @@ async function teamAnimate(m){
   for(const i of m.order){
     const c=m.acts[i];if(!c)continue;
     const f=$(`tfx${i}`),mine=teamSideOf(i)===T.you;
-    const ak=actionSprite(c.a);
-    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*.58,!mine&&FLIP_OPP));
+    const ak=c.a;
+    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*TEAM_SCALE[mine?'y':'c'],!mine&&FLIP_OPP));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.cmd);
     if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
@@ -1207,14 +1128,14 @@ function teamFinish(o){
 }
 function teamBegin(){
   const n=opt.teamSize||2;mode='teamSolo';B=null;ended=false;const g=++gid;
-  T={local:true,online:false,you:0,teamSize:n,waiting:true,cursor:null,pending:null,actions:null,
+  T={local:true,online:false,you:0,me:null,mine:Array.from({length:n},(_,j)=>j),teamSize:n,waiting:true,cursor:null,pending:null,actions:null,
     fighters:[...teamNames(names.you,n),...teamNames('CPU',n)].map((name,i)=>({name,l:0,hp:opt.lives,alive:true}))};
   teamStartBoard();show('');busy=true;say(`${names.cpu}の チームが 勝負を しかけてきた！`);
   sleep(1500).then(()=>{if(g===gid&&T&&T.local)teamOpenTurn()});
 }
 async function teamHandle(m){
   if(m.t==='tstart'){
-    Object.assign(opt,m.opts);mode='team';rulePhase=null;rematchChosen=false;B=null;ended=false;T={local:false,online:true,you:m.you,teamSize:m.teamSize,waiting:true,cursor:null,pending:null,actions:null,
+    Object.assign(opt,m.opts);mode='team';rulePhase=null;rematchChosen=false;B=null;ended=false;T={local:false,online:true,you:m.you,me:m.me??null,mine:m.me!=null?[m.me]:Array.from({length:m.teamSize},(_,j)=>m.you*m.teamSize+j),teamSize:m.teamSize,waiting:true,cursor:null,pending:null,actions:null,
       fighters:m.names.map(name=>({name,l:0,hp:m.opts.lives,alive:true}))};
     teamStartBoard();show('');busy=true;say('チームバトルが はじまった！');
     await sleep(1300);if(T&&!leaving)send({t:'ready'});
@@ -1222,20 +1143,37 @@ async function teamHandle(m){
   else if(m.t==='tturn'){teamOpenTurn()}
   else if(m.t==='tres'){await teamAnimate(m)}
   else if(m.t==='tsurrendered'){teamFinish({win:[T.you],draw:false})}
+  else if(m.t==='tout'){                  // 乱闘チーム: 誰かが降参・退出した
+    T.fighters=m.fighters.map((f,i)=>({...T.fighters[i],...f}));teamDraw();
+    if(m.p.includes(T.me))return;         // 自分の降参はすでに処理済み
+    say(`${m.p.map(i=>T.fighters[i].name).join('と')}は ${m.why==='left'?'たいしゅつ':'こうさん'}した！`);await sleep(MSG_MS.other);
+  }
+  else if(m.t==='tover'){teamFinish(m.over)}
 }
 async function teamPump(){if(teamBusy)return;teamBusy=true;try{while(teamQ.length)await teamHandle(teamQ.shift())}finally{teamBusy=false}}
 
 /* ロビー */
 function renderLobby(m){
   mode='brawl';
+  const n=m.teamSize||1,host=m.you===m.host,cnt=m.members.length,me=m.members[m.you];
+  $('lbTitle').textContent=n>1?`乱闘ロビー（${n}vs${n}）`:'乱闘ロビー';
   $('lbCode').textContent=m.code;
   const ul=$('lbList');ul.replaceChildren();
-  m.members.forEach((x,i)=>{const li=document.createElement('li');li.className='box';
-    li.textContent=(i===m.host?'👑 ':'')+x.name+(x.cpu?' (CPU)':'')+(i===m.you?'  ←あなた':'');ul.append(li)});
-  const host=m.you===m.host,n=m.members.length;
+  const row=(x,i)=>{const li=document.createElement('li');li.className='box';
+    li.textContent=(i===m.host?'👑 ':'')+x.name+(x.cpu?' (CPU)':'')+(i===m.you?'  ←あなた':'');ul.append(li)};
+  if(n===1)m.members.forEach(row);
+  else[0,1].forEach(t=>{
+    const h=document.createElement('li');h.className='lb-team';
+    h.textContent=`チーム${'AB'[t]}（${m.members.filter(x=>x.team===t).length}/${n}）`;ul.append(h);
+    m.members.forEach((x,i)=>{if(x.team===t)row(x,i)});
+  });
+  $('lbTeam').hidden=n===1;$('lbTeam').disabled=n>1&&m.members.filter(x=>x.team===1-me.team).length>=n;
   $('lbHost').hidden=!host;
-  $('lbStart').disabled=n<3;$('lbAdd').disabled=n>=6;$('lbDel').disabled=!m.members.some(x=>x.cpu);
-  $('lbHint').textContent=host?`${n}/6人 ・ スタートは 3人から`:'ホストが スタートするのを 待っています…';
+  [...$('lbFmt').children].forEach((b,k)=>{const ts=k+1;b.classList.toggle('on',ts===n);b.disabled=ts>1&&cnt>2*ts});
+  $('lbStart').disabled=n>1?![0,1].every(t=>m.members.some(x=>x.team===t)):cnt<3;
+  $('lbAdd').disabled=cnt>=(n>1?2*n:6);$('lbDel').disabled=!m.members.some(x=>x.cpu);
+  $('lbHint').textContent=!host?'ホストが スタートするのを 待っています…'
+    :n>1?'チームを きめて スタート。たりない 席は CPUが うめます':`${cnt}/6人 ・ スタートは 3人から`;
   $('arena').classList.remove('brawl');$('app').classList.remove('spec');
   show('lobby');
 }
@@ -1243,18 +1181,28 @@ $('lbAdd').onclick=()=>send({t:'addcpu'});
 $('lbDel').onclick=()=>send({t:'delcpu'});
 $('lbStart').onclick=()=>send({t:'start'});
 $('lbBack').onclick=leave;
+$('lbTeam').onclick=()=>send({t:'team'});
+[['乱闘',1],['2vs2',2],['3vs3',3]].forEach(([label,ts])=>{
+  const b=document.createElement('button');b.className='b';b.textContent=label;b.onclick=()=>send({t:'format',teamSize:ts});$('lbFmt').append(b);
+});
 
 /* ポーズ・降参 */
 function openPause(){
-  const sp=mode==='brawl'&&B&&!B.players[B.you].alive;
-  $('pSurrender').textContent=sp?'降参する':'降参する';
+  const sp=(mode==='brawl'&&B&&!B.players[B.you].alive)||(mode==='team'&&T&&T.me!=null&&!T.fighters[T.me].alive);
   $('pConfirm').querySelector('p').textContent=sp?'ほんとうに 部屋を 抜けますか？':'ほんとうに 降参しますか？';
  $('pMenu').hidden=false;$('pConfirm').hidden=true;$('pause').hidden=false;if(mode==='solo'||mode==='teamSolo')stopTimer()}
 function closePause(){$('pause').hidden=true;if((mode==='solo'||mode==='teamSolo')&&!busy)startTimer()}
 function surrender(){
   if(mode==='brawl')return bsurrender();
   if(mode==='teamSolo'){if(T)teamFinish({win:[1],draw:false});return}
-  if(mode==='team'){send({t:'surrender'});$('pause').hidden=true;showOver('降参した','バトルに 敗北した...');return}
+  if(mode==='team'){
+    $('pause').hidden=true;
+    if(T.me==null){send({t:'surrender'});showOver('降参した','バトルに 敗北した...');return}
+    if(!T.fighters[T.me].alive){leave();return}      // 観戦者の「降参する」=退室
+    send({t:'surrender'});T.fighters[T.me].alive=false;T.cursor=null;T.pending=null;pending=null;T.waiting=true;
+    stopTimer();busy=true;teamDraw();$('app').classList.add('spec');$('tgt').hidden=true;
+    say('こうさんした… かんせんモードに なります');return;
+  }
   $('pause').hidden=true;ended=true;
   if(mode==='online')send({t:'surrender'});
   showOver('降参した','バトルに 敗北した...');

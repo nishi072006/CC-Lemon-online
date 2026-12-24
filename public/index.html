@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CCレモン</title>
-<meta name="claude:search" content="CCレモンという手遊びをもとにしたターン制1対1のブラウザバトルゲーム。レモンをためて、ピストル・バリアー・ミラー・かめはめ波から行動を選びCPUと対戦する。ライフ数、相手のレモン数の表示、3秒の時間制限をオプションで設定でき、DS風の明るいドット絵UIでスマホでもPCでも遊べる。">
+<meta name="claude:search" content="CCレモンという手遊びをもとにしたターン制1対1のブラウザバトルゲーム。レモンをためて、ピストル・シールド・ミラー・かめはめ波から行動を選びCPUと対戦する。ライフ数、相手のレモン数の表示、3秒の時間制限をオプションで設定でき、DS風の明るいドット絵UIでスマホでもPCでも遊べる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
@@ -315,7 +315,7 @@ canvas{image-rendering:pixelated;display:block}
 const ACTIONS={
   L:{name:'レモン',cost:Rules.COST.L,sp:'lemon'},
   P:{name:'ピストル',cost:Rules.COST.P,sp:'pistol'},
-  B:{name:'バリアー',cost:Rules.COST.B,sp:'barrier'},
+  B:{name:'シールド',cost:Rules.COST.B,sp:'shield'},
   M:{name:'ミラー',cost:Rules.COST.M,sp:'mirror'},
   K:{name:'かめはめ波',cost:Rules.COST.K,sp:'kame'}
 };
@@ -343,12 +343,12 @@ const SPRITES={
   juice:{img:'/assets/img/juice.png'},
   floor_you:{img:'/assets/img/floor_you.png'}, floor_opp:{img:'/assets/img/floor_opp.png'}, // 足元の床(楕円)。無ければ自動生成の楕円          // レモン果汁(4×4)
   pistol_you:{img:'/assets/img/pistol_you.png'},   pistol_opp:{img:'/assets/img/pistol_opp.png'},
-  barrier_you:{img:'/assets/img/barrier_you.png'}, barrier_opp:{img:'/assets/img/barrier_opp.png'},
+  shield_you:{img:'/assets/img/shield_you.png'}, shield_opp:{img:'/assets/img/shield_opp.png'},
   mirror_you:{img:'/assets/img/mirror_you.png'},   mirror_opp:{img:'/assets/img/mirror_opp.png'},
   kame_you:{img:'/assets/img/kame_you.png'},       kame_opp:{img:'/assets/img/kame_opp.png'},
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
-  lemon:MISSING,pistol:MISSING,barrier:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
+  lemon:MISSING,pistol:MISSING,shield:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const sp=k==='G'?'give':ACTIONS[k].sp,n=sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:sp};
 function spr(name,k=1,flip=false){
@@ -376,10 +376,10 @@ function describe(a,b,o){
   if(o.you&&o.cpu)return 'あいうち！';
   if(a==='L'&&b==='L')return 'レモンを チャージした！';
   const pair=(x,y)=>{
-    if(x==='B'&&y==='P')return 'バリアーが ピストルを ふせいだ！';
+    if(x==='B'&&y==='P')return 'シールドが ピストルを ふせいだ！';
     if(y==='M'&&'PK'.includes(x))return `ミラーが ${N(x)}を はねかえした！`;
     if(x==='K'&&y==='P')return 'かめはめ波が ピストルを うちやぶった！';
-    if(x==='K'&&y==='B')return 'かめはめ波は バリアーを つきぬけた！';
+    if(x==='K'&&y==='B')return 'かめはめ波は シールドを つきぬけた！';
     if('PK'.includes(x)&&y==='L')return `${N(x)}が レモンに めいちゅう！`;
     return null;
   };
@@ -841,7 +841,7 @@ function evText(e){
   const P=B.players,N=i=>P[i].name,A=k=>ACTIONS[k].name;
   switch(e.k){
     case 'hit':return `${N(e.to)}に ${N(e.by)}の ${A(e.a)}が めいちゅう！`;
-    case 'block':return `バリアーが ${N(e.by)}の ピストルを ふせいだ！`;
+    case 'block':return `シールドが ${N(e.by)}の ピストルを ふせいだ！`;
     case 'reflect':return `ミラーが ${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case 'beat':return `${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case 'draw':return `${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
@@ -1074,7 +1074,7 @@ function teamEventText(e){
   const F=T.fighters,N=i=>F[i].name,A=k=>ACTIONS[k].name;
   switch(e.k){
     case'hit':return`${N(e.to)}に ${N(e.by)}の ${A(e.a)}が めいちゅう！`;
-    case'block':return`${N(e.guard??e.to)}の バリアーが ${N(e.to)}を まもった！ ${N(e.by)}の ${A('P')}を ふせいだ！`;
+    case'block':return`${N(e.guard??e.to)}の シールドが ${N(e.to)}を まもった！ ${N(e.by)}の ${A('P')}を ふせいだ！`;
     case'reflect':return`${N(e.guard??e.to)}の ミラーが ${N(e.to)}を まもり、${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case'beat':return`${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case'draw':return`${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
@@ -1095,7 +1095,7 @@ async function teamAnimate(m){
     say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.cmd);
     if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
   }
-  // ① 防御(バリアー/ミラー)を先に展開: 味方を守るものは、守る相手の位置へ移動する
+  // ① 防御(シールド/ミラー)を先に展開: 味方を守るものは、守る相手の位置へ移動する
   let guardMoves=0;
   m.order.forEach(i=>{
     const c=m.acts[i];

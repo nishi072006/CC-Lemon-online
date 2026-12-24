@@ -42,6 +42,7 @@
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
   --multi-status-width:11em; /* 例: 9em / 12em / 15em */
+  --team-opp-top:calc(var(--t)*2.4); /* チーム戦で敵の列を下げる量(ポーズボタンと重ならないように) */
   --team-w-you:30%; --team-w-opp:22%; /* チーム戦の1キャラぶんの幅(味方=左下 / 敵=右上)。大きいほど絵や台座も大きく */
   --backwater-text-color:#ffa735; /* 背水の陣ポップアップ文字色 */
   box-sizing:border-box;
@@ -104,10 +105,10 @@ canvas{image-rendering:pixelated;display:block}
 .b:disabled{opacity:.4;cursor:not-allowed}
 #bL,#giveBtn{width:100%;justify-content:center;min-width:0;padding:.15em .25em;text-align:center}
 #bL{flex-direction:row;font-size:var(--t)}
-#giveBtn{flex-direction:column;gap:.15em;font-size:var(--t)}
+#giveBtn{flex-direction:row;justify-content:flex-start;gap:.5em;padding:0 .7em;text-align:left;font-size:var(--t)}
 #giveBtn .give-icon{display:flex;align-items:center;justify-content:center;line-height:1}
 #giveBtn .give-icon img,#giveBtn .give-icon canvas{display:block}
-#giveBtn .give-label{font-size:var(--s);white-space:nowrap}
+#giveBtn .give-label{white-space:nowrap}
 
 .ov{position:absolute;inset:0;background:linear-gradient(var(--bg1),var(--bg3));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;overflow:auto}
 .ov[hidden]{display:none}
@@ -158,9 +159,9 @@ canvas{image-rendering:pixelated;display:block}
 .teamBattle #stC,.teamBattle #spC,.teamBattle #stY,.teamBattle #spY,.teamBattle #foes{display:none!important}
 .teamBattle #teamBoard{display:flex}
 .team-side{display:flex;flex:1;min-height:0;align-items:stretch;justify-content:flex-start;gap:7px}
-#teamOpp{justify-content:flex-end}   /* 敵は右上へ寄せる */
-.team-fighter{position:relative;display:flex;flex:0 0 var(--team-w-opp);min-width:0;flex-direction:column;gap:3px}
-#teamYou .team-fighter{flex-basis:var(--team-w-you)}
+#teamOpp{justify-content:flex-end;padding-top:var(--team-opp-top)}   /* 敵は右上へ寄せる */
+.team-fighter{position:relative;display:flex;flex:0 0 calc(var(--team-w-opp)*var(--team-boost,1));min-width:0;flex-direction:column;gap:3px}
+#teamYou .team-fighter{flex-basis:calc(var(--team-w-you)*var(--team-boost,1))}
 .team-status{position:relative!important;inset:auto!important;width:var(--multi-status-width)!important;min-width:0!important;max-width:100%;align-self:center;padding:.12em .28em!important;font-size:var(--s)!important;line-height:1.2!important;text-align:center;overflow:hidden}
 .team-name{display:flex;align-items:center;justify-content:center;gap:.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .team-name span:first-child{overflow:hidden;text-overflow:ellipsis}
@@ -315,9 +316,11 @@ const MSG_MS={charge:800, other:2000, cmd:1000, pick:1200}; // 乱闘: cmd=「�
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const TEAM_BOOST={2:1.25,3:1};   // 人数ごとの全体倍率(2=ダブル/2vs2を少し大きく)。絵・台座・ステータス枠の幅に効きます
 const TEAM_SCALE={y:.7,c:.45};  // ダブル/トリプル/乱闘チームの絵の倍率。y=味方(大きめ) / c=敵(小さめ)
 const SIDE_SCALE={y:1.8,c:1};  // 側ごとの倍率。y=自分 / c=相手。自分だけ大きくするなら y を大きく
-const FLIP_OPP=true;  // 戦闘中、相手側の絵(_opp)を左右反転して表示する。反転済みの画像を自分で用意したら false
+const FLIP_OPP=true;  // 戦闘中、相手側の「レモン」の絵(lemon_opp)だけを左右反転して表示する。反転済みの画像を自分で用意したら false
+const flipSprite=(k,side)=>FLIP_OPP&&side==='c'&&k==='L';   // レモン以外の敵の絵は反転しない
 const SIZE={L:2.5,P:2.5,B:2.5,M:2.5,K:2.5};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
@@ -400,7 +403,7 @@ function buildButtons(){
     b.append(spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
   });
   const giveIcon=$('giveBtn').querySelector('.give-icon');
-  giveIcon.replaceChildren(spr('give',1.25));
+  giveIcon.replaceChildren(spr('give',1.1));
   $('giveBtn').disabled=true;
 }
 
@@ -488,7 +491,7 @@ async function animate(a,b,who,gives=[]){
   const ra=aa==='G'?'L':aa,rb=bb==='G'?'L':bb;
   say('CC…');await sleep(500);
   [[fy,aa,'y'],[fc,bb,'c']].forEach(([f,k,sd])=>{
-    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),(SIZE[k]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE[sd],sd==='c'&&FLIP_OPP));void f.offsetWidth;f.classList.add('show');
+    f.className='fx';f.replaceChildren(spr(spriteName(k,sd),(SIZE[k]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE[sd],flipSprite(k,sd)));void f.offsetWidth;f.classList.add('show');
   });
   say(`${names.you}: ${actionLabel(a)}！　　${names.cpu}: ${actionLabel(b)}！`);
   await sleep(800);
@@ -839,7 +842,7 @@ async function banimate(m){
   for(const i of m.order){
     const {a,t}=m.acts[i],f=fxOf(i),me=i===B.you;
     f.className='fx';
-    f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?(SIZE[a]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,!me&&FLIP_OPP));
+    f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?(SIZE[a]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,flipSprite(a,me?'y':'c')));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(a)}`);await sleep(MSG_MS.cmd);
     if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
@@ -977,6 +980,7 @@ function teamDraw(){
   $('giveBtn').disabled=busy||T.waiting||!cur||cur.l<1;
 }
 function teamStartBoard(){
+  document.documentElement.style.setProperty('--team-boost',TEAM_BOOST[T.teamSize]||1);
   $('arena').classList.remove('brawl');$('arena').classList.add('teamBattle');
   $('app').classList.remove('spec');$('cmd').hidden=false;$('tgt').hidden=true;
   teamBuildBoard();teamDraw();
@@ -1072,24 +1076,26 @@ async function teamAnimate(m){
     const c=m.acts[i];if(!c)continue;
     const f=$(`tfx${i}`),mine=teamSideOf(i)===T.you;
     const ak=c.a;
-    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*TEAM_SCALE[mine?'y':'c'],!mine&&FLIP_OPP));
+    f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*TEAM_SCALE[mine?'y':'c']*(TEAM_BOOST[T.teamSize]||1),flipSprite(ak,mine?'y':'c')));
     void f.offsetWidth;f.classList.add('show');
     say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.cmd);
     if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
   }
-  m.order.forEach(i=>{
-    const act=m.acts[i],t=act?.t;if(!act||!'PK'.includes(act.a)||t==null||t<0)return;
-    const f=$(`tfx${i}`),g=$(`tfx${t}`),A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
-    f.classList.remove('show');f.style.opacity=1;
-    f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
-  });
-  // 味方を守るバリアー/ミラーも、弾が飛ぶタイミングで守る相手の位置へ移動させる。
+  // ① 防御(バリアー/ミラー)を先に展開: 味方を守るものは、守る相手の位置へ移動する
   const guardMoves=new Set();
   (m.ev||[]).forEach(e=>{
     if(!['block','reflect'].includes(e.k)||!Number.isInteger(e.guard)||e.guard===e.to)return;
     const key=`${e.guard}:${e.to}`;if(guardMoves.has(key))return;guardMoves.add(key);
     const f=$(`tfx${e.guard}`),g=$(`tfx${e.to}`);if(!f||!g)return;
     const A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
+    f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
+  });
+  await sleep(guardMoves.size?750:0);
+  // ② そのあと攻撃(ピストル/かめはめ波)が対象へ向かって飛ぶ。味方をかばった場合も、狙われた味方の位置へ飛ぶ
+  m.order.forEach(i=>{
+    const act=m.acts[i],t=act?.t;if(!act||!'PK'.includes(act.a)||t==null||t<0)return;
+    const f=$(`tfx${i}`),g=$(`tfx${t}`),A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
+    f.classList.remove('show');f.style.opacity=1;
     f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
   });
   await sleep(800);

@@ -43,7 +43,7 @@
   /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
   --multi-status-width:11em; /* 例: 9em / 12em / 15em */
   /* 「もどる」系ボタンの色(もどる / やめる / いいえ / トップへ) */
-  --back-bg1:#ffe3e3; --back-bg2:#f1b5b5; --back-line:#c04b4b; --back-ink:var(--ink);
+  --back-bg1:#555555; --back-bg2:#242424; --back-line:#004ab1; --back-ink:#aaaaaa;
   /* レモン渡しの相手選びの「味方」「敵」ラベル */
   --tag-ally:#2f6fd0; --tag-enemy:#d03a3a; --tag-ink:#fff;
   --team-opp-top:calc(var(--t)*2.4); /* チーム戦で敵の列を下げる量(ポーズボタンと重ならないように) */
@@ -292,7 +292,7 @@ canvas{image-rendering:pixelated;display:block}
     <div class="pcol" id="pConfirm" hidden>
       <p>本当に 降参しますか？</p>
       <button class="b big" id="pYes">はい</button>
-      <button class="b big b-back" id="pNo">いいえ</button>
+      <button class="b big" id="pNo">いいえ</button>
     </div>
   </div>
   <div class="ov" id="over" hidden>
@@ -1074,8 +1074,8 @@ function teamEventText(e){
   const F=T.fighters,N=i=>F[i].name,A=k=>ACTIONS[k].name;
   switch(e.k){
     case'hit':return`${N(e.to)}に ${N(e.by)}の ${A(e.a)}が めいちゅう！`;
-    case'block':return`${N(e.guard??e.to)}の シールドが ${N(e.to)}を まもった！ ${N(e.by)}の ${A('P')}を ふせいだ！`;
-    case'reflect':return`${N(e.guard??e.to)}の ミラーが ${N(e.to)}を まもり、${N(e.by)}の ${A(e.a)}を はねかえした！`;
+    case'block':return`シールドが ${N(e.to)}を まもった！ ${N(e.by)}の ${A('P')}を ふせいだ！`;
+    case'reflect':return`$ミラーが ${N(e.to)}を まもり、${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case'beat':return`${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case'draw':return`${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
     case'out':return`${N(e.to)}は たおれた！`;

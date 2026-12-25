@@ -42,8 +42,10 @@
   --px:clamp(3px,min(1.2vw,.75vh),6px);
   /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
   --multi-status-width:11em; /* 例: 9em / 12em / 15em */
-  /* 「もどる」系ボタンの色(もどる / やめる / いいえ / トップへ) */
-  --back-bg1:#555555; --back-bg2:#242424; --back-line:#004ab1; --back-ink:#aaaaaa;
+  /* ボタンの色プリセット(3種類)。どのボタンに使うかは、スクリプトの PAL 表で指定します */
+  --pal1-bg1:#555555; --pal1-bg2:#242424; --pal1-line:#004ab1; --pal1-ink:#aaaaaa;   /* プリセット1(暗め) */
+  --pal2-bg1:#ffe3e3; --pal2-bg2:#f1b5b5; --pal2-line:#c04b4b; --pal2-ink:var(--ink); /* プリセット2(赤系) */
+  --pal3-bg1:#e0f5e0; --pal3-bg2:#aedcae; --pal3-line:#3f8f3f; --pal3-ink:var(--ink); /* プリセット3(緑系) */
   /* レモン渡しの相手選びの「味方」「敵」ラベル */
   --tag-ally:#2f6fd0; --tag-enemy:#d03a3a; --tag-ink:#fff;
   --team-opp-top:calc(var(--t)*2.4); /* チーム戦で敵の列を下げる量(ポーズボタンと重ならないように) */
@@ -192,8 +194,12 @@ canvas{image-rendering:pixelated;display:block}
 .lb{list-style:none;margin:0;padding:0;width:min(80%,18em);display:flex;flex-direction:column;gap:6px}
 .lb li{padding:.3em .8em;text-align:left;font-size:var(--t)}
 .lb .lb-team{font-size:var(--s);opacity:.8;text-align:left;margin-top:4px;padding:0 .4em}
-.b.b-back{background:linear-gradient(var(--back-bg1),var(--back-bg2));border-color:var(--back-line);color:var(--back-ink)}
-.b.b-back:focus-visible,.b.b-back:active:not(:disabled){background:linear-gradient(var(--hi-soft),var(--hi));border-color:var(--hi-edge)}
+.b.pal1{--pb1:var(--pal1-bg1);--pb2:var(--pal1-bg2);--pl:var(--pal1-line);--pi:var(--pal1-ink)}
+.b.pal2{--pb1:var(--pal2-bg1);--pb2:var(--pal2-bg2);--pl:var(--pal2-line);--pi:var(--pal2-ink)}
+.b.pal3{--pb1:var(--pal3-bg1);--pb2:var(--pal3-bg2);--pl:var(--pal3-line);--pi:var(--pal3-ink)}
+.b.pal1,.b.pal2,.b.pal3{background:linear-gradient(var(--pb1),var(--pb2));border-color:var(--pl);color:var(--pi)}
+.b.pal1:focus-visible,.b.pal2:focus-visible,.b.pal3:focus-visible,
+.b.pal1:active:not(:disabled),.b.pal2:active:not(:disabled),.b.pal3:active:not(:disabled){background:linear-gradient(var(--hi-soft),var(--hi));border-color:var(--hi-edge)}
 .tag{flex:none;padding:.1em .5em;margin-right:.5em;border-radius:3px;color:var(--tag-ink);font-size:var(--s);line-height:1.4}
 .tag-ally{background:var(--tag-ally)}
 .tag-enemy{background:var(--tag-enemy)}
@@ -240,7 +246,7 @@ canvas{image-rendering:pixelated;display:block}
       <button class="b mode" id="mDuel">タイマン<small>1vs1でガチ対戦</small></button>
       <button class="b mode" id="mBrawl">乱闘<small>3〜6人で大乱闘</small></button>
     </div>
-    <button class="b b-back" id="mmBack" style="padding:.5em 1.2em">もどる</button>
+    <button class="b" id="mmBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="lobby" hidden>
     <h1 class="t" id="lbTitle">乱闘ロビー</h1>
@@ -253,7 +259,7 @@ canvas{image-rendering:pixelated;display:block}
       <div class="sel"><button class="b" id="lbAdd">CPUを ふやす</button><button class="b" id="lbDel">へらす</button></div>
       <button class="b big" id="lbStart">スタート</button>
     </div>
-    <button class="b b-back" id="lbBack" style="padding:.5em 1.2em">やめる</button>
+    <button class="b" id="lbBack" style="padding:.5em 1.2em">やめる</button>
   </div>
   <div class="ov" id="mp" hidden>
     <h1 class="t" id="mpT">マルチ</h1>
@@ -262,7 +268,7 @@ canvas{image-rendering:pixelated;display:block}
     <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
     <button class="b big" id="mJoin">ロビーに入る</button>
     <p id="mpErr"></p>
-    <button class="b b-back" id="mpBack" style="padding:.5em 1.2em">もどる</button>
+    <button class="b" id="mpBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="opts" hidden>
     <h1 class="t" id="optT">ゲーム設定</h1>
@@ -272,20 +278,20 @@ canvas{image-rendering:pixelated;display:block}
     <p>相手のレモン数 表示</p><div class="sel" id="oShow"></div>
     <p>コマンド 制限時間（ベータ版）</p><div class="sel" id="oTime"></div>
     <button class="b big" id="start">スタート</button>
-    <button class="b b-back" id="optBack" style="padding:.5em 1.2em">もどる</button>
+    <button class="b" id="optBack" style="padding:.5em 1.2em">もどる</button>
   </div>
   <div class="ov" id="wait" hidden>
     <h1 class="t">ロビー</h1>
     <p>部屋コード</p>
     <div class="codeview" id="roomCode"></div>
     <p>相手を 待っています…</p>
-    <button class="b b-back" id="waitBack" style="padding:.5em 1.2em">やめる</button>
+    <button class="b" id="waitBack" style="padding:.5em 1.2em">やめる</button>
   </div>
   
 <div class="ov" id="pause" hidden>
     <h1 class="t">ポーズ</h1>
     <div class="pcol" id="pMenu">
-      <button class="b big b-back" id="pResume">もどる</button>
+      <button class="b big" id="pResume">もどる</button>
       <button class="b big" id="pSurrender">降参する</button>
       <!-- 今後の機能のボタンはここに追加 -->
     </div>
@@ -300,7 +306,7 @@ canvas{image-rendering:pixelated;display:block}
     <p id="ovP"></p>
     <button class="b big" id="again">もう一度</button>
     <button class="b big" id="againRules" hidden>ルールを変えてもう一度</button>
-    <button class="b b-back" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
+    <button class="b" id="toTitle" style="padding:.5em 1.2em">トップへ</button>
   </div>
 </div>
 
@@ -321,10 +327,19 @@ const ACTIONS={
 };
 const TIME_LIMIT=3; // 秒。時間切れのときは「レモン」を自動で選ぶ
 /* 結果メッセージの表示時間(ミリ秒) */
-const MSG_MS={charge:800, other:2000, cmd:1000, pick:1200}; // 乱闘: cmd=「名前: コマンド」 / pick=「(相手)が 選ばれた！」の表示時間(ms)。 // charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等)
+// 乱闘: cmd=コマンド / charge=お互いレモン / other=それ以外(命中・防御・なにもおこらない 等) / pick=「(相手)が 選ばれた！」の表示時間 / system=システム上のメッセージ（降参など） / brw_…=ダブルバトル・トリプルバトル・乱闘・乱闘チームの表示時間(brw_cmd=コマンド / brw_charge / brw_other / brw_pick)
+/* ボタンの色プリセットの割り当て。ボタンのid: 0=標準色 / 1・2・3=プリセット1〜3(色は :root の --pal1-… 〜 --pal3-…)
+   idを持つ要素なら何でも足せます。choiceBack / amountBack は、対象選び・レモン渡しの数選びの「もどる」です */
+const PAL={
+  mmBack:1, mpBack:1, optBack:1, lbBack:1, waitBack:1, pResume:1, toTitle:1, choiceBack:1, amountBack:1,
+  pNo:0, pSurrender:0, pauseBtn:0, giveBtn:0
+};
+const palCls=id=>PAL[id]?' pal'+PAL[id]:'';
+const MSG_MS={charge:800, other:2000, cmd:1000, pick:1200, system:2000, brw_cmd:1000, brw_charge:600, brw_other:2700, brw_pick:1200}; 
 const JUICE_N=14; // 果汁の粒の数
 /* 戦闘中の絵の大きさ(コマンドボタン内のアイコンには影響しません) */
 const BATTLE_SCALE=1;                                  // 戦闘中の絵ぜんぶの倍率。1.5 なら1.5倍
+const GUARD_Z={mine:2,target:3,foe:4};   // 重なり順(大きいほど手前)。自分側のシールド=守る対象の下 / 相手側のシールド=守る対象の上
 const GUARD_OFFSET={x:0,y:0};   // 味方を守るとき、守る相手の位置からのずれ(--px単位。xはプラスで右、yはプラスで下)
 const TEAM_BOOST={2:1.25,3:1};   // 人数ごとの全体倍率(2=ダブル/2vs2を少し大きく)。絵・台座・ステータス枠の幅に効きます
 const TEAM_SCALE={y:.7,c:.45};  // ダブル/トリプル/乱闘チームの絵の倍率。y=味方(大きめ) / c=敵(小さめ)
@@ -349,6 +364,7 @@ const SPRITES={
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
   lemon:MISSING,pistol:MISSING,shield:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
+SPRITES.backwater={img:'/assets/img/backwater.png'};   // 背水の陣のとき、名前の横に出る画像
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const sp=k==='G'?'give':ACTIONS[k].sp,n=sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:sp};
 function spr(name,k=1,flip=false){
@@ -748,7 +764,7 @@ function showChoicePanel(title,choices,onBack){
     b.append(label);box.append(b);
   };
   choices.forEach(x=>add(x.label,()=>x.onSelect(),'b',x.tag));
-  add('もどる',onBack,'b b-back');
+  add('もどる',onBack,'b'+palCls('choiceBack'));
   $('cmd').hidden=true;box.hidden=false;
 }
 function showTransferAmount(actorName,target,max,onConfirm,onBack){
@@ -767,7 +783,7 @@ function showTransferAmount(actorName,target,max,onConfirm,onBack){
   counter.append(down,value,up);box.append(counter);
   const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}こ　（のこり ${max}こ）`;box.append(help);
   const ok=document.createElement('button');ok.className='b';ok.textContent='ゆずる';ok.onclick=()=>onConfirm(amount);box.append(ok);
-  const back=document.createElement('button');back.className='b b-back';back.textContent='もどる';back.onclick=onBack;box.append(back);
+  const back=document.createElement('button');back.className='b'+palCls('amountBack');back.textContent='もどる';back.onclick=onBack;box.append(back);
   refresh();$('cmd').hidden=true;$('tgt').hidden=false;(max>1?up:ok).focus();
 }
 function openTransfer(){
@@ -858,8 +874,8 @@ async function banimate(m){
     f.className='fx';
     f.replaceChildren(spr(spriteName(a,me?'y':'c'),me?(SIZE[a]||SIZE.L)*BATTLE_SCALE*SIDE_SCALE.y:foeL(P.length).k,flipSprite(a,me?'y':'c')));
     void f.offsetWidth;f.classList.add('show');
-    say(`${N(i)}: ${actionLabel(a)}`);await sleep(MSG_MS.cmd);
-    if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
+    say(`${N(i)}: ${actionLabel(a)}`);await sleep(MSG_MS.brw_cmd);
+    if(t>=0){say(`${N(t)}が 選ばれた！`);await sleep(MSG_MS.brw_pick)}
   }
   // ② 攻撃が相手へ飛ぶ
   m.order.forEach(i=>{
@@ -872,13 +888,13 @@ async function banimate(m){
   // ③ 結果を1件ずつ
   if(!m.ev.length){
     const allL=m.order.every(i=>m.acts[i].a==='L');
-    say(allL?'レモンを チャージした！':'しかし なにも おこらなかった！');await sleep(allL?MSG_MS.charge:MSG_MS.other);
+    say(allL?'レモンを チャージした！':'しかし なにも おこらなかった！');await sleep(allL?MSG_MS.brw_charge:MSG_MS.brw_other);
   }
   for(const e of m.ev){
     say(evText(e));
     if(e.v!=null){stOf(e.v).classList.add('blink');$('arena').classList.add('flash');
       if(e.k==='hit'&&m.acts[e.v].a==='L')burst(fxOf(e.v))}
-    await sleep(MSG_MS.other);
+    await sleep(MSG_MS.brw_other);
     $('arena').classList.remove('flash');document.querySelectorAll('.status.blink').forEach(x=>x.classList.remove('blink'));
   }
   document.querySelectorAll('.fx').forEach(f=>{f.getAnimations().forEach(x=>x.cancel());f.className='fx';f.style.opacity='';f.replaceChildren()});
@@ -890,7 +906,7 @@ async function banimate(m){
   if(!P[B.you].alive){
     if(wasAlive){setSpec(true);say('たおれてしまった… 観戦モードに なります')}
     else say('観戦中…');
-    await sleep(MSG_MS.other);
+    await sleep(MSG_MS.brw_other);
   }
   send({t:'ready'});
 }
@@ -924,7 +940,7 @@ async function bhandle(m){
   else if(m.t==='bout'){
     if(m.p===B.you)return;
     B.players[m.p].alive=false;bdraw();
-    say(`${B.players[m.p].name}は ${m.why==='left'?'退出':'降参'}した！`);await sleep(MSG_MS.other);
+    say(`${B.players[m.p].name}は ${m.why==='left'?'退出':'降参'}した！`);await sleep(MSG_MS.system);
   }
   else if(m.t==='bover')bfinish(m);
 }
@@ -956,7 +972,7 @@ function teamBuildBoard(){
     const st=document.createElement('div');st.className='status box team-status';
     const nm=document.createElement('div');nm.className='team-name';
     const label=document.createElement('span');label.textContent=f.name;
-    const icon=spr('_missing',.25);icon.className='backwater-icon';icon.hidden=true;
+    const icon=spr('backwater',.25);icon.className='backwater-icon';icon.hidden=true;
     nm.append(label,icon);
     const stats=document.createElement('div');stats.className='team-stats';
     st.append(nm,stats);
@@ -1074,8 +1090,8 @@ function teamEventText(e){
   const F=T.fighters,N=i=>F[i].name,A=k=>ACTIONS[k].name;
   switch(e.k){
     case'hit':return`${N(e.to)}に ${N(e.by)}の ${A(e.a)}が めいちゅう！`;
-    case'block':return`シールドが ${N(e.to)}を まもった！ ${N(e.by)}の ${A('P')}を ふせいだ！`;
-    case'reflect':return`$ミラーが ${N(e.to)}を まもり、${N(e.by)}の ${A(e.a)}を はねかえした！`;
+    case'block':return`シールドが ${N(e.by)}の ピストルを ふせいだ！`;
+    case'reflect':return`ミラーが ${N(e.by)}の ${A(e.a)}を はねかえした！`;
     case'beat':return`${N(e.by)}の かめはめ波が ${N(e.to)}の ピストルを うちやぶった！`;
     case'draw':return`${N(e.by)}と ${N(e.to)}の ${A(e.a)}は 引き分け！`;
     case'out':return`${N(e.to)}は たおれた！`;
@@ -1092,8 +1108,8 @@ async function teamAnimate(m){
     const ak=c.a;
     f.className='fx';f.replaceChildren(spr(spriteName(ak,mine?'y':'c'),(SIZE[ak]||SIZE.L)*TEAM_SCALE[mine?'y':'c']*(TEAM_BOOST[T.teamSize]||1),flipSprite(ak,mine?'y':'c')));
     void f.offsetWidth;f.classList.add('show');
-    say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.cmd);
-    if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.pick)}
+    say(`${N(i)}: ${actionLabel(c.a)}`);await sleep(MSG_MS.brw_cmd);
+    if(c.t>=0){say(`${N(c.t)}が 選ばれた！`);await sleep(MSG_MS.brw_pick)}
   }
   // ① 防御(シールド/ミラー)を先に展開: 味方を守るものは、守る相手の位置へ移動する
   let guardMoves=0;
@@ -1104,6 +1120,8 @@ async function teamAnimate(m){
     const A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
     const dx=(G.left+G.width/2)-(A.left+A.width/2),dy=G.bottom-A.bottom,px=`var(--px)`;
     f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${dx}px + ${px}*${GUARD_OFFSET.x}),calc(${dy}px + ${px}*${GUARD_OFFSET.y}))`}],{duration:700,easing:'steps(8)',fill:'forwards'});
+    const mineSide=Math.floor(i/T.teamSize)===T.you;
+    f.parentElement.style.zIndex=mineSide?GUARD_Z.mine:GUARD_Z.foe;g.parentElement.style.zIndex=GUARD_Z.target;
     guardMoves++;
   });
   await sleep(guardMoves?750:0);
@@ -1118,15 +1136,16 @@ async function teamAnimate(m){
   if(!m.ev.length){
     const allL=m.order.every(i=>m.acts[i]?.a==='L');
     say(allL?'レモンを チャージした！':'しかし なにも おこらなかった！');
-    await sleep(allL?MSG_MS.charge:MSG_MS.other);
+    await sleep(allL?MSG_MS.brw_charge:MSG_MS.brw_other);
   }
   for(const e of m.ev){
     say(teamEventText(e));
     if(e.v!=null){$(`tcard${e.v}`).querySelector('.team-status').classList.add('blink');$('arena').classList.add('flash');
       if(e.k==='hit'&&m.acts[e.v]?.a==='L')burst($(`tfx${e.v}`));}
-    await sleep(MSG_MS.other);$('arena').classList.remove('flash');
+    await sleep(MSG_MS.brw_other);$('arena').classList.remove('flash');
     document.querySelectorAll('.team-status.blink').forEach(x=>x.classList.remove('blink'));
   }
+  document.querySelectorAll('.team-fxw').forEach(w=>{w.style.zIndex=''});
   document.querySelectorAll('.team-fxw .fx').forEach(f=>{f.getAnimations().forEach(a=>a.cancel());f.className='fx';f.style.opacity='';f.replaceChildren()});
   T.fighters=m.fighters.map((f,i)=>({...T.fighters[i],...f}));
   teamDraw();
@@ -1135,7 +1154,7 @@ async function teamAnimate(m){
     say(`${N(i)}は ピンチになって 力が みなぎった`);
     if(popup){popup.hidden=false;void popup.offsetWidth;popup.classList.remove('backwater-pop');void popup.offsetWidth;popup.classList.add('backwater-pop');
       await sleep(2800);popup.hidden=true;}
-    else await sleep(MSG_MS.other);
+    else await sleep(MSG_MS.brw_other);
   }
   if(m.over)return teamFinish(m.over);
   T.actions=null;
@@ -1168,7 +1187,7 @@ async function teamHandle(m){
   else if(m.t==='tout'){                  // 乱闘チーム: 誰かが降参・退出した
     T.fighters=m.fighters.map((f,i)=>({...T.fighters[i],...f}));teamDraw();
     if(m.p.includes(T.me))return;         // 自分の降参はすでに処理済み
-    say(`${m.p.map(i=>T.fighters[i].name).join('と')}は ${m.why==='left'?'たいしゅつ':'こうさん'}した！`);await sleep(MSG_MS.other);
+    say(`${m.p.map(i=>T.fighters[i].name).join('と')}は ${m.why==='left'?'退出':'降参'}した！`);await sleep(MSG_MS.system);
   }
   else if(m.t==='tover'){teamFinish(m.over)}
 }
@@ -1208,6 +1227,7 @@ $('lbTeam').onclick=()=>send({t:'team'});
   const b=document.createElement('button');b.className='b';b.textContent=label;b.onclick=()=>send({t:'format',teamSize:ts});$('lbFmt').append(b);
 });
 
+Object.keys(PAL).forEach(id=>{const e=document.getElementById(id);if(e&&PAL[id])e.classList.add('pal'+PAL[id])});
 /* ポーズ・降参 */
 function openPause(){
   const sp=(mode==='brawl'&&B&&!B.players[B.you].alive)||(mode==='team'&&T&&T.me!=null&&!T.fighters[T.me].alive);
@@ -1223,7 +1243,7 @@ function surrender(){
     if(!T.fighters[T.me].alive){leave();return}      // 観戦者の「降参する」=退室
     send({t:'surrender'});T.fighters[T.me].alive=false;T.cursor=null;T.pending=null;pending=null;T.waiting=true;
     stopTimer();busy=true;teamDraw();$('app').classList.add('spec');$('tgt').hidden=true;
-    say('こうさんした… かんせんモードに なります');return;
+    say('降参した かんせんモードに なります');return;
   }
   $('pause').hidden=true;ended=true;
   if(mode==='online')send({t:'surrender'});
